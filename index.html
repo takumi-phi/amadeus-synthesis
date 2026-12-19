@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Synthesis">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Amadeus Synthesis</title>
+<meta name="claude:search" content="Amadeus Synthesis is a dark, crimson-accented lab companion for organic synthesis experiments. It shows a live clock with seconds, a countdown timer for the current step, the next step, and a breadcrumb of where you are in the route, and offers an English memo pad with arrow and degree-Celsius buttons, spell checking and a copy button for pasting into an electronic lab notebook (ELN).">
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#0b0b0e;--fg:#e8e6e3;--muted:#8d8d96;--line:#1f1f25;--accent:#b3122e;--hi:#e0334f;--soft:#2a1016;--ok:#7fb3a6;--fade:320ms}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Hiragino Sans",sans-serif;overflow-x:clip}
+html{-webkit-text-size-adjust:100%}
+a{color:var(--hi)}
+[hidden]{display:none!important}
+.muted{color:var(--muted)}.small{font-size:13px}
+button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,textarea,button,select{font:inherit;color:var(--fg)}
+input,textarea,select{width:100%;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:7px;font-size:16px}
+textarea{resize:vertical}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);font-weight:700}
+button.danger{color:var(--hi)}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:20px;font-weight:300;letter-spacing:.45em;margin:0 0 6px}
+h2{font-size:13px;font-weight:600;letter-spacing:.25em;color:var(--muted);margin:26px 0 8px;border-top:1px solid var(--line);padding-top:14px}
+
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+ padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.brand{color:var(--fg);text-decoration:none;letter-spacing:.45em;white-space:nowrap}
+.brand i{font-style:normal;color:var(--hi)}
+.status{flex:1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status.warn{color:var(--hi)}
+.clock{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--fg);white-space:nowrap}
+.card .big{font-size:30px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.05em;line-height:1.2}
+.gear{font-size:11px;letter-spacing:.15em;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:32px;display:inline-flex;align-items:center}
+main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.screen.entering{animation:enter 400ms ease both}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---- Branch Resolve ---- */
+.lead{color:var(--muted);letter-spacing:.2em;margin:4px 0 14px;font-size:13px}
+.branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.branch{position:relative;display:block;text-align:left;padding:24px 18px 24px 56px;border:1px solid var(--line);border-radius:4px;background:transparent;
+ transition:opacity var(--fade) ease,transform var(--fade) ease,filter var(--fade) ease,border-color var(--fade),box-shadow var(--fade)}
+.branch::before{content:"";position:absolute;left:0;top:50%;width:30px;height:1px;background:var(--accent)}
+.branch::after{content:"";position:absolute;left:30px;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--hi);opacity:.55;transition:opacity var(--fade),transform var(--fade)}
+.branch b{display:block;font-size:20px;font-weight:300;letter-spacing:.45em}
+.branch span{font-size:12px;color:var(--muted)}
+.branch:hover::after,.branch:focus-visible::after{opacity:1}
+.branch:focus-visible{outline:none;box-shadow:0 0 0 1px var(--accent)}
+.branches.resolving .branch{pointer-events:none}
+.branches.resolving .branch:not(.chosen){opacity:0;transform:translateY(6px);filter:blur(3px)}
+.branches.resolving .branch.chosen{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 24px -6px var(--accent);transform:scale(1.08)}
+.branches.resolving .branch.chosen::after{opacity:1;transform:scale(1.6)}
+.now{margin-top:18px;border:1px solid var(--line);border-radius:4px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 16px;align-items:center;text-decoration:none;color:var(--fg)}
+.now:hover{border-color:var(--accent)}
+.now .t{font-size:28px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.now .p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.now .s{font-weight:600;overflow-wrap:anywhere}
+.now .go{font-size:11px;letter-spacing:.3em;color:var(--hi)}
+
+/* ---- RUN ---- */
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px;color:var(--muted);margin:2px 0 18px}
+.crumb .sep{color:var(--accent)}
+.crumb b{color:var(--fg);font-weight:700;border-bottom:1px solid var(--hi)}
+.crumb b small{color:var(--hi);font-weight:400;margin-left:4px;font-size:11px;letter-spacing:.15em}
+.run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.dial{position:relative;width:min(100%,400px);aspect-ratio:1;margin:auto}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial circle{fill:none;stroke-width:3}
+.dial .track{stroke:var(--line)}
+.dial .tick{stroke:#2a2a31;stroke-width:6;stroke-dasharray:.6 4.6}
+.dial .prog{stroke:var(--hi);stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.dial .inner{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:16%}
+.dial .lbl{font-size:11px;letter-spacing:.4em;color:var(--muted);margin-right:-.4em}
+.dial .time{font-size:clamp(44px,11vw,76px);font-weight:200;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.dial .step{font-size:15px;font-weight:600;overflow-wrap:anywhere;max-width:100%}
+.dial.up .prog{stroke:var(--hi)}
+.dial.up .time{color:var(--hi);animation:blink 1s steps(2) infinite}
+.dial.over .time::before{content:"+"}
+@keyframes blink{50%{opacity:.35}}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.ctl .wide{grid-column:span 2}
+.card{border:1px solid var(--line);border-radius:4px;padding:14px 16px;background:var(--panel)}
+.card+.card{margin-top:12px}
+.card .k{font-size:11px;letter-spacing:.35em;color:var(--hi)}
+.card .v{font-size:18px;font-weight:600;overflow-wrap:anywhere;margin:2px 0}
+.card .m{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.segs{display:flex;gap:3px;margin:10px 0 4px}
+.segs i{flex:1;height:6px;background:var(--line);border-radius:1px}
+.segs i.d{background:#5a1020}.segs i.c{background:var(--hi)}
+.steps{list-style:none;margin:0;padding:0}
+.steps .stage{font-size:11px;letter-spacing:.25em;color:var(--muted);padding:12px 0 4px}
+.steps button{width:100%;display:grid;grid-template-columns:22px 1fr auto;gap:8px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:8px 2px;min-height:40px}
+.steps button .n{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}
+.steps button .d{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.steps button.done{color:var(--muted);text-decoration:line-through}
+.steps button.cur{color:var(--hi)}
+.steps button.cur .n::before{content:"▸"}
+.steps button .ph{display:block;font-size:12px;color:var(--muted);text-decoration:none}
+
+/* ---- ROUTE ---- */
+.route{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+#routeText{min-height:440px;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;tab-size:2;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+.tree{list-style:none;margin:0;padding:0;font-size:14px}
+.tree ul{list-style:none;margin:0 0 0 8px;padding-left:14px;border-left:1px solid var(--accent)}
+.tree li{position:relative;padding:3px 0;overflow-wrap:anywhere}
+.tree ul>li::before{content:"";position:absolute;left:-14px;top:15px;width:10px;border-top:1px solid var(--accent)}
+.tree .g{color:var(--muted);letter-spacing:.05em}
+.tree .lf{color:var(--fg)}
+.tree .dur{color:var(--hi);font-size:12px;margin-left:6px;font-variant-numeric:tabular-nums}
+.err{color:var(--hi);font-size:13px}
+code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:13px}
+
+/* ---- MEMO ---- */
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tools button{min-width:48px;font-size:18px;padding:4px 10px}
+.tools .sp{flex:1}
+.tools .txt{font-size:13px;letter-spacing:.2em}
+#memo{min-height:280px;font:16px/1.7 ui-monospace,Menlo,Consolas,monospace}
+.issues{list-style:none;margin:8px 0 0;padding:0}
+.issues li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid var(--line);padding:6px 0}
+.issues .w{color:var(--hi);text-decoration:underline wavy var(--accent);text-underline-offset:3px;font-family:ui-monospace,Menlo,monospace}
+.issues .ar{color:var(--muted)}
+.issues button{min-height:36px;padding:2px 10px;font-size:14px}
+.issues .sug{font-family:ui-monospace,Menlo,monospace}
+.issues .grow{flex:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+.kv dt{font-family:ui-monospace,Menlo,monospace;color:var(--hi)}.kv dd{margin:0;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--soft);border:1px solid var(--accent);border-radius:6px;padding:8px 16px;font-size:14px;z-index:20;transition:opacity .3s}
+.toast.off{opacity:0;pointer-events:none}
+label{display:flex;align-items:center;gap:8px;min-height:44px}
+label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+
+/* ---- Splash (A-UI-01) ---- */
+.splash{position:fixed;inset:0;z-index:30;background:#000;display:grid;place-items:center;transition:opacity .35s ease;cursor:pointer}
+.splash.out{opacity:0}
+.splash-inner{display:grid;justify-items:center;gap:18px;width:min(78vw,480px)}
+.mark{width:100%;overflow:visible}
+.mark .ln{fill:none;stroke:var(--accent);stroke-width:1.1;stroke-dasharray:1;stroke-dashoffset:1}
+.mark .alt{animation:draw .55s ease-out forwards,drop .35s .75s ease forwards}
+.mark .main{stroke:var(--hi);animation:draw .55s ease-out forwards}
+.mark .out{stroke:var(--hi);animation:draw .5s .6s ease-in-out forwards}
+.mark .node{fill:var(--hi);opacity:0;transform-origin:96px 40px;animation:node .5s .5s ease forwards}
+.mark .hex{fill:none;stroke:var(--muted);stroke-width:.8;opacity:0;animation:fadein .4s .9s ease forwards}
+.splash .logo{font-weight:300;font-size:clamp(22px,6vw,34px);letter-spacing:.9em;margin-right:-.9em;opacity:0;animation:logo .7s .85s cubic-bezier(.2,.7,.2,1) forwards}
+.splash .sub{font-size:10px;letter-spacing:.35em;margin-right:-.35em;color:var(--muted);opacity:0;animation:fadein .5s 1.15s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes drop{to{opacity:0}}
+@keyframes node{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.8)}100%{opacity:1;transform:scale(1)}}
+@keyframes fadein{to{opacity:1}}
+@keyframes logo{from{opacity:0;letter-spacing:1.4em;margin-right:-1.4em;filter:blur(4px)}to{opacity:1;letter-spacing:.6em;margin-right:-.6em;filter:none}}
+
+@media (prefers-reduced-motion:reduce){
+ *{animation:none!important;transition-duration:60ms!important}
+ .mark .ln,.mark .node,.mark .hex,.splash .logo,.splash .sub{stroke-dashoffset:0;opacity:1}
+ .mark .alt{opacity:0}
+ .branches.resolving .branch:not(.chosen),.branches.resolving .branch.chosen{transform:none;filter:none}
+}
+@media (max-width:760px){
+ .run,.route{grid-template-columns:minmax(0,1fr)}
+ .branches{grid-template-columns:minmax(0,1fr);gap:10px}
+ .branch{padding:14px 16px 14px 50px;min-height:64px}
+ .branch::before{width:26px}.branch::after{left:26px}
+ .branch b{font-size:18px}
+ .dial{width:min(100%,320px)}
+ #routeText{min-height:300px}
+ h1{font-size:18px}
+ .ctl button{white-space:nowrap;padding:8px 6px}
+}
+@media (max-width:520px){
+ .bar{gap:8px}
+ .brand{letter-spacing:.25em;font-size:14px}
+ .status{visibility:hidden}
+}
+</style>
+</head>
+<body>
+<div id="splash" class="splash" aria-hidden="true">
+ <div class="splash-inner">
+  <svg class="mark" viewBox="0 0 240 80" aria-hidden="true">
+   <path class="ln alt" pathLength="1" d="M4 8 H40 L96 40"/>
+   <path class="ln alt" pathLength="1" d="M4 72 H40 L96 40"/>
+   <path class="ln main" pathLength="1" d="M4 40 H96"/>
+   <path class="ln out" pathLength="1" d="M96 40 H236"/>
+   <circle class="node" cx="96" cy="40" r="3.2"/>
+   <path class="hex" d="M174 26 L186 33 V47 L174 54 L162 47 V33 Z M174 31 L182 36"/>
+  </svg>
+  <div class="logo">AMADEUS</div>
+  <div class="sub">ORGANIC SYNTHESIS SUPPORT SYSTEM</div>
+ </div>
+</div>
+
+<header class="bar">
+ <a href="#" class="brand" aria-label="メインメニューへ">AMADEUS <i>·</i> SYN</a>
+ <span class="status" id="status" role="status" aria-live="polite"></span>
+ <span class="clock" id="clock" aria-label="現在時刻">--:--:--</span>
+ <a href="#config" class="gear" aria-label="設定">CONFIG</a>
+</header>
+
+<main>
+ <section class="screen" data-screen="menu">
+  <h1>SYNTHESIS</h1>
+  <p class="lead">SELECT A BRANCH</p>
+  <nav class="branches" id="branches" aria-label="メインメニュー">
+   <button class="branch" data-to="run"><b>RUN</b><span>タイマー・次工程・現在地</span></button>
+   <button class="branch" data-to="route"><b>ROUTE</b><span>合成ルートと工程を組む</span></button>
+   <button class="branch" data-to="memo"><b>MEMO</b><span>英文メモ・綴り確認・ELNへ転記</span></button>
+  </nav>
+  <a class="now" href="#run" id="nowCard">
+   <span class="t" id="nowTime">--:--</span>
+   <span><span class="s" id="nowStep"></span><br><span class="p" id="nowPath"></span></span>
+   <span class="go">RESUME</span>
+  </a>
+ </section>
+
+ <section class="screen" data-screen="run" hidden>
+  <h1>RUN</h1>
+  <nav class="crumb" id="crumb" aria-label="現在地"></nav>
+  <div class="run">
+   <div>
+    <div class="dial" id="dial">
+     <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="tick" cx="100" cy="100" r="93"/>
+      <circle class="track" cx="100" cy="100" r="84"/>
+      <circle class="prog" id="ring" cx="100" cy="100" r="84" pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="0"/>
+     </svg>
+     <div class="inner">
+      <span class="lbl" id="dialLbl">REMAINING</span>
+      <span class="time" id="time" role="timer" aria-live="off">00:00</span>
+      <span class="step" id="stepName"></span>
+     </div>
+    </div>
+    <div class="ctl">
+     <button id="minus" aria-label="1分減らす">−1:00</button>
+     <button id="go" class="primary wide">START</button>
+     <button id="plus" aria-label="1分増やす">+1:00</button>
+     <button id="prev">← PREV</button>
+     <button id="reset">RESET</button>
+     <button id="done" class="wide">COMPLETE →</button>
+    </div>
+   </div>
+   <div>
+    <div class="card">
+     <div class="k">CLOCK</div>
+     <div class="big" id="clockBig">--:--:--</div>
+     <div class="m" id="eta"></div>
+    </div>
+    <div class="card">
+     <div class="k">NEXT</div>
+     <div class="v" id="nextName"></div>
+     <div class="m" id="nextMeta"></div>
+    </div>
+    <div class="card">
+     <div class="k">PROGRESS</div>
+     <div class="segs" id="segs"></div>
+     <div class="m" id="progText"></div>
+    </div>
+    <h2>STEPS</h2>
+    <ul class="steps" id="steps"></ul>
+   </div>
+  </div>
+ </section>
+
+ <section class="screen" data-screen="route" hidden>
+  <h1>ROUTE</h1>
+  <p class="muted small">字下げ（空白2つ）で階層を作る。<code>|</code> の後ろに時間を書いた行が工程になる（<code>5</code>＝5分、<code>90s</code>、<code>1h30m</code>）。時間のない末端の行は手動で進める工程。すべて英字のまま入力できる。</p>
+  <div class="route">
+   <div>
+    <textarea id="routeText" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="合成ルート"></textarea>
+    <div class="row" style="margin-top:8px">
+     <button id="routeApply" class="primary">APPLY</button>
+     <button id="routeSample">SAMPLE</button>
+     <span class="err" id="routeErr"></span>
+    </div>
+   </div>
+   <div>
+    <h2 style="margin-top:0;border:0;padding:0">PREVIEW</h2>
+    <ul class="tree" id="tree"></ul>
+    <p class="muted small" id="routeSum"></p>
+   </div>
+  </div>
+ </section>
+
+ <section class="screen" data-screen="memo" hidden>
+  <h1>MEMO</h1>
+  <p class="muted small">ENGのまま記録し、綴りを確かめてからコピーして既存のELNへ貼る。</p>
+  <div class="tools" role="toolbar" aria-label="記号の挿入">
+   <button data-ins="→" aria-label="右矢印">→</button>
+   <button data-ins="←" aria-label="左矢印">←</button>
+   <button data-ins="↑" aria-label="上矢印">↑</button>
+   <button data-ins="↓" aria-label="下矢印">↓</button>
+   <button data-ins="℃" aria-label="セルシウス度">℃</button>
+   <button data-ins="×" aria-label="かける">×</button>
+   <button data-ins="±" aria-label="プラスマイナス">±</button>
+   <button data-ins="μ" aria-label="マイクロ">μ</button>
+   <span class="sp"></span>
+   <button id="stamp" class="txt" aria-label="現在時刻を挿入">TIME</button>
+   <button id="copy" class="primary txt">COPY</button>
+  </div>
+  <textarea id="memo" lang="en" spellcheck="true" autocapitalize="off" autocorrect="off" aria-label="英文メモ" placeholder="Cooled 25 ℃ → 5 ℃, added NaBH4 portionwise."></textarea>
+  <div class="row" style="margin-top:8px">
+   <button id="check">CHECK SPELLING</button>
+   <button id="fixAll" hidden>FIX ALL</button>
+   <button id="clearMemo" class="danger">CLEAR</button>
+   <span class="muted small" id="memoInfo"></span>
+  </div>
+  <ul class="issues" id="issues"></ul>
+  <h2>SHORTCUTS</h2>
+  <dl class="kv">
+   <dt>-&gt;</dt><dd>→ に置き換え</dd>
+   <dt>&lt;-</dt><dd>← に置き換え</dd>
+   <dt>;u ;d</dt><dd>↑ ↓</dd>
+   <dt>;c</dt><dd>℃（「25;c」→「25 ℃」）</dd>
+   <dt>;x ;t</dt><dd>× と現在時刻</dd>
+   <dt>Ctrl/⌘+Enter</dt><dd>綴りの確認</dd>
+  </dl>
+ </section>
+
+ <section class="screen" data-screen="config" hidden>
+  <h1>CONFIG</h1>
+  <label><input type="checkbox" id="optAuto"> 記号の置き換え（-&gt; ;c など）を使う</label>
+  <label><input type="checkbox" id="optLog"> 工程を完了したらメモに時刻つきで記録する</label>
+  <label><input type="checkbox" id="optBeep"> 時間になったら音を鳴らす</label>
+  <label><input type="checkbox" id="optSplash"> 起動演出を表示する</label>
+  <h2>DICTIONARY</h2>
+  <p class="muted small">綴り確認で「追加」した語。1行に1語。</p>
+  <textarea id="dictText" rows="5" spellcheck="false" autocapitalize="off" aria-label="追加した語"></textarea>
+  <div class="row" style="margin-top:8px"><button id="dictSave">SAVE</button></div>
+  <h2>BACKUP</h2>
+  <p class="muted small">保存先はこのブラウザの中だけ。ルート・メモ・辞書を文字列で写し取れる。</p>
+  <div class="row"><button id="exportBtn">COPY BACKUP</button></div>
+  <textarea id="importText" rows="3" spellcheck="false" aria-label="バックアップを貼り付け" placeholder="バックアップを貼り付けて RESTORE" style="margin-top:8px"></textarea>
+  <div class="row" style="margin-top:8px"><button id="importBtn">RESTORE</button><span class="muted small" id="importMsg"></span></div>
+ </section>
+</main>
+<div class="toast off" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='amadeus-synthesis-v1';
+
+const SAMPLE=`Route A: Boc-amino alcohol
+  Stage 1: Boc protection
+    Setup
+      Dry flask under N2, add amine in DCM | 10
+      Cool to 0 ℃ in ice bath | 10
+    Reaction
+      Add Et3N, then Boc2O dropwise | 5
+      Stir at 0 ℃ | 30
+      Warm to rt and stir | 2h
+      Check by TLC (hexane/EtOAc 3:1)
+    Workup
+      Quench with sat. NH4Cl | 2
+      Separation: extract with DCM ×3 | 15
+      Dry over Na2SO4, filter | 15
+      Concentrate under reduced pressure | 20
+  Stage 2: Reduction
+    Reaction
+      Dissolve ester in THF, cool to 0 ℃ | 10
+      Add LiAlH4 portionwise | 10
+      Stir at 0 ℃ → rt | 1h
+    Workup
+      Fieser quench | 15
+      Filter through Celite | 10
+    Purification
+      Flash column (hexane/EtOAc) | 45`;
+
+let S={route:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S={...S,...d,opt:{...S.opt,...(d.opt||{})}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- route parsing ---------- */
+function parseDur(s){
+  s=s.trim().toLowerCase();if(!s)return 0;
+  if(/^\d+(\.\d+)?$/.test(s))return Math.round(parseFloat(s)*60);
+  let m=s.match(/^(\d+):(\d{1,2})$/);if(m)return m[1]*3600+m[2]*60;
+  let t=0,ok=false;s.replace(/(\d+(?:\.\d+)?)\s*(h|hr|m|min|s|sec)/g,(_,n,u)=>{ok=true;t+=parseFloat(n)*(u[0]==='h'?3600:u[0]==='m'?60:1)});
+  return ok?Math.round(t):NaN;
+}
+function parse(text){
+  const lines=text.replace(/\t/g,'  ').split('\n').map((l,i)=>({raw:l,i})).filter(o=>o.raw.trim());
+  const nodes=lines.map(o=>{const ind=o.raw.match(/^ */)[0].length;let body=o.raw.trim(),dur=null,bad=false;
+    const p=body.lastIndexOf('|');if(p>=0){dur=parseDur(body.slice(p+1));if(isNaN(dur)){bad=true;dur=0}body=body.slice(0,p).trim()}
+    return{ind,title:body,dur,bad,line:o.i+1,kids:[]}});
+  const root={ind:-1,kids:[]},stack=[root];
+  for(const n of nodes){while(stack.length>1&&stack[stack.length-1].ind>=n.ind)stack.pop();stack[stack.length-1].kids.push(n);stack.push(n)}
+  const steps=[],errs=[];
+  (function walk(list,path){for(const n of list){if(n.bad)errs.push(`${n.line}行目：時間を読めません`);
+    if(n.dur!==null||!n.kids.length)steps.push({title:n.title,sec:n.dur||0,path:path.slice()});
+    if(n.kids.length)walk(n.kids,path.concat(n.title))}})(root.kids,[]);
+  return{tree:root.kids,steps,errs};
+}
+let R=parse(S.route);
+
+/* ---------- formatting ---------- */
+const fmt=sec=>{sec=Math.max(0,Math.round(Math.abs(sec)));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60,p=n=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`};
+const fmtD=sec=>!sec?'manual':sec%3600===0?sec/3600+' h':sec>=3600?`${Math.floor(sec/3600)} h ${Math.round(sec%3600/60)} min`:sec%60?`${Math.round(sec)} s`:sec/60+' min';
+const short=t=>t.replace(/^(Route|Stage|Step)\s+([\w.-]+):.*$/i,'$1 $2');
+const p2=n=>String(n).padStart(2,'0'),hms=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+/* ---------- timer ---------- */
+const step=()=>R.steps[S.cur];
+const remain=()=>S.endAt?(S.endAt-Date.now())/1000:(S.remain??step()?.sec??0);
+function setStep(i){S.cur=Math.max(0,Math.min(R.steps.length-1,i));S.endAt=null;S.remain=step()?.sec??0;fired=false;save();renderRun()}
+let actx=null,fired=false;
+function beep(){if(!S.opt.beep||!actx)return;try{const t0=actx.currentTime;[0,.35,.7].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.3,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.25);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.3)})}catch(e){}}
+function toggle(){
+  if(!step())return;
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume?.()}catch(e){}
+  if(S.endAt){S.remain=remain();S.endAt=null}else{S.endAt=Date.now()+remain()*1000;fired=remain()<=0}
+  save();renderRun();
+}
+function adjust(d){if(S.endAt)S.endAt+=d*1000;else S.remain=remain()+d;if(remain()>0)fired=false;save();tick()}
+function complete(){
+  const st=step();if(!st)return;
+  if(!S.doneIx.includes(S.cur))S.doneIx.push(S.cur);
+  if(S.opt.log){const line=`[${hhmm()}] ${st.title}${st.sec?` (${fmtD(st.sec)})`:''} - done`;S.memo=(S.memo&&!S.memo.endsWith('\n')?S.memo+'\n':S.memo)+line;$('memo').value=S.memo}
+  if(S.cur<R.steps.length-1)setStep(S.cur+1);else{S.endAt=null;S.remain=0;save();renderRun();toast('ROUTE COMPLETE')}
+}
+
+/* ---------- render ---------- */
+function crumbHTML(st){
+  if(!st)return'<span>ROUTEに工程がありません</span>';
+  return st.path.map(p=>`<span>${esc(short(p))}</span><span class="sep">→</span>`).join('')+`<b>${esc(st.title)}<small>NOW</small></b>`;
+}
+function renderRun(){
+  const st=step(),n=R.steps.length;
+  $('crumb').innerHTML=crumbHTML(st);
+  $('stepName').textContent=st?st.title:'';
+  const nx=R.steps[S.cur+1];
+  $('nextName').textContent=nx?nx.title:'— end of route —';
+  $('nextMeta').textContent=nx?(fmtD(nx.sec)+(nx.path.join('/')!==st.path.join('/')?' · '+nx.path.slice(-2).map(short).join(' → '):'')):'';
+  $('segs').innerHTML=R.steps.map((_,i)=>`<i class="${i===S.cur?'c':S.doneIx.includes(i)?'d':''}"></i>`).join('');
+  const left=R.steps.slice(S.cur).reduce((a,s,i)=>a+(i?s.sec:Math.max(0,remain())),0);
+  $('progText').textContent=n?`Step ${S.cur+1} / ${n} · 完了 ${S.doneIx.length} · 残り目安 ${fmtD(Math.round(left/60)*60)||'—'}`:'';
+  let last='';
+  $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.slice(0,-1).map(short).join(' → ');let h='';
+    if(g!==last){h=`<li class="stage">${esc(g||'ROUTE')}</li>`;last=g}
+    return h+`<li><button data-i="${i}" class="${i===S.cur?'cur':S.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button></li>`}).join('');
+  $('go').textContent=S.endAt?'PAUSE':'START';
+  $('go').disabled=!st||!st.sec&&!S.endAt&&remain()<=0;
+  $('prev').disabled=S.cur<=0;
+  tick();
+}
+function tick(){
+  const st=step(),r=remain(),tot=st?.sec||0;
+  const t=fmt(r);$('time').textContent=st&&(tot||S.endAt)?t:'--:--';
+  $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':S.endAt?'REMAINING':'PAUSED';
+  $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;
+  const up=!!st&&tot>0&&r<=0;$('dial').classList.toggle('up',up);$('dial').classList.toggle('over',r<0);
+  if(up&&S.endAt&&!fired){fired=true;beep();try{navigator.vibrate?.([200,100,200])}catch(e){}toast('TIME UP → '+(R.steps[S.cur+1]?.title||'route end'))}
+  $('nowTime').textContent=st&&tot?t:'--:--';$('nowStep').textContent=st?st.title:'ROUTEを組んでください';
+  $('nowPath').textContent=st?st.path.map(short).join(' → '):'';
+  $('nowCard').querySelector('.go').textContent=S.endAt?'RUNNING':'RESUME';
+  const s=$('status');
+  if(st&&S.endAt){s.textContent=(r<0?'TIME UP · ':'')+st.title+' · '+t;s.classList.toggle('warn',r<=0)}else{s.textContent=st?'PAUSED · '+st.title:'';s.classList.remove('warn')}
+  document.title=st&&S.endAt?(r<=0?'⏰ TIME UP':t)+' · Amadeus Synthesis':'Amadeus Synthesis';
+}
+function clock(){const now=new Date(),t=hms(now);$('clock').textContent=t;$('clockBig').textContent=t;
+  const r=remain(),st=step();$('eta').textContent=st&&st.sec?(S.endAt?(r>0?'この工程の終了予定 '+hms(new Date(Date.now()+r*1000)):'終了時刻を過ぎています'):'START すると終了予定を表示'):''}
+let lastSec=-1;setInterval(()=>{if(S.endAt)tick();const s=new Date().getSeconds();if(s!==lastSec){lastSec=s;clock()}},250);clock();
+
+function renderTree(){
+  const li=n=>{const leaf=n.dur!==null||!n.kids.length;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
+  const p=parse($('routeText').value);
+  $('tree').innerHTML=p.tree.map(li).join('');
+  $('routeErr').textContent=p.errs.join(' / ');
+  $('routeSum').textContent=`${p.steps.length} steps · 合計 ${fmtD(Math.round(p.steps.reduce((a,s)=>a+s.sec,0)/60)*60)}`;
+}
+
+/* ---------- spelling ---------- */
+const WORDS=`a about above add added adding addition additional after again against all also an and any approximately as at be been before below between both but by can could did do does down during each either even every few for from further had has have here how however if in into is it its just less like low more most much must new no not now of off on once only or other our out over overnight own per place placed same several should since slightly so some such than that the their them then there these they this those through thus to too under until up upon used using very via was we were what when where which while who will with within without would yet
+acid acidic acids activated addition aldehyde aldehydes aliquot alkaline amine amines amide amount amounts anhydrous aqueous argon aromatic atmosphere bath base basic batch beaker bench bottom brine bubbling buffer burette calculated capped carbonate catalyst catalytic celite centrifuge charged chloride chromatography clear cloudy colorless colour colourless color column combined complete completed completion concentrated concentration condenser conditions consumed cool cooled cooling crude crystal crystalline crystallization crystals dark decanted degassed degrees dense desired dichloromethane diluted dilute dissolved distilled distillation dried drop dropwise dropping dry drying eluent eluted eluting elution emulsion equiv equivalent equivalents ester ether ethyl evaporated evaporation evaporator exotherm exothermic extract extracted extraction extractions faint fiber filter filtered filtrate filtration flame flash flask fluffy foam formed fraction fractions funnel gas gel gentle gently glass gradient gum heat heated heating heavy hexane hexanes homogeneous hot hydrogen hydrochloric hydroxide ice inert initial inorganic intermediate isolated isolation layer layers light liquid magnetic maintained manifold mass measured mixture moisture monitored needle neutral neutralized nitrogen obtained oil oily orange organic overnight oxidation pale paper partitioned phase phases pipette portion portions portionwise powder precipitate precipitated product products pure purified purification quench quenched quenching rate reaction reactions reagent reagents recovered recrystallized recrystallization reduced reduction reflux refluxed removed residue resulting rinsed room rotary rotavap round salt saturated scale sealed septum separated separation separatory sequentially silica sodium solid solids solution solvent solvents spot spots starting stir stirred stirring stock substrate suspension syringe temperature thin titration transferred turbid under vacuum vial viscous volatile volume wash washed washes washing water weighed wet white yellow yield yielded yields
+absorbance analysis analyzed appeared approx attempt attempted batchwise begin began boiling brown carefully change changed changes check checked collected confirmed consumption continued crude data day determined disappeared done end ended estimated expected experiment failed fast filtered final finally first gave given good hour hours immediately increase increased indicated kept large left min minute minutes mixed next note noted observed occurred once pH performed plate prepared quickly rapid rapidly ratio reached remained repeated result run sample second seconds sequence set short showed slow slowly small started step steps stopped stored target time times total turned two three twice typical visible waited warm warmed warming week weight
+acetate acetone acetonitrile alcohol alumina ammonia ammonium benzene bicarbonate bromide carbon chloroform copper dioxide ethanol ethyl hydride iodide iron lithium magnesium methanol methyl nickel oxide palladium phosphate potassium pyridine sulfate sulfuric toluene triethylamine zinc tetrahydrofuran dimethylformamide sodium bisulfite thiosulfate permanganate anisaldehyde ninhydrin vanillin iodine ultraviolet`.split(/\s+/);
+const DICT=new Set(WORDS);
+const TYPO={teh:'the',adn:'and',recieved:'received',seperated:'separated',seperation:'separation',seperatory:'separatory',solvant:'solvent',dissolve:'dissolve',disolved:'dissolved',filterd:'filtered',evaporatd:'evaporated',occured:'occurred',refluxd:'refluxed',quenchd:'quenched',acetonitril:'acetonitrile',stired:'stirred',stiring:'stirring',cooleed:'cooled',addded:'added',solutoin:'solution',tempreature:'temperature',temprature:'temperature',extracion:'extraction',extrated:'extracted',concentated:'concentrated',purifed:'purified',percipitate:'precipitate',precipatate:'precipitate',crystalized:'crystallized',chromatograpy:'chromatography',anhydorus:'anhydrous',aqeuous:'aqueous',aquous:'aqueous',satuated:'saturated',reagant:'reagent',equivilent:'equivalent'};
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const cur=[i];let lo=i;for(let j=1;j<=b.length;j++){let v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,prev[j-2]===undefined?v:prev[j-1]);cur[j]=v;if(v<lo)lo=v}if(lo>max)return max+1;prev=cur}return prev[b.length]}
+function suggest(w){
+  const lw=w.toLowerCase();if(TYPO[lw])return[TYPO[lw]];
+  const max=lw.length<=5?1:2;let best=[];
+  for(const d of DICT){if(Math.abs(d.length-lw.length)>max)continue;const k=lev(lw,d,max);if(k<=max)best.push([k,d])}
+  for(const d of S.dict){const k=lev(lw,d.toLowerCase(),max);if(k<=max)best.push([k,d])}
+  return best.sort((a,b)=>a[0]-b[0]||a[1].length-b[1].length).slice(0,3).map(x=>x[1]);
+}
+const keepCase=(src,w)=>src[0]===src[0].toUpperCase()&&src.slice(1)===src.slice(1).toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
+let issues=[];
+function check(){
+  const text=$('memo').value,known=new Set([...S.dict,...S.ignore].map(x=>x.toLowerCase()));
+  const seen=new Map();
+  for(const m of text.matchAll(/[A-Za-z]+(?:'[a-z]+)?/g)){
+    const w=m[0],lw=w.toLowerCase();
+    if(w.length<4||/[A-Z]/.test(w.slice(1))||DICT.has(lw)||known.has(lw))continue;
+    if(lw.endsWith('s')&&DICT.has(lw.slice(0,-1))||lw.endsWith('es')&&DICT.has(lw.slice(0,-2))||lw.endsWith('ly')&&DICT.has(lw.slice(0,-2)))continue;
+    if(seen.has(lw))continue;
+    const sg=suggest(w).map(x=>keepCase(w,x));if(!sg.length)continue; /* no close word → likely a compound name or abbreviation */
+    seen.set(lw,{w,sg});
+  }
+  issues=[...seen.values()];
+  $('issues').innerHTML=issues.length?issues.map((o,i)=>`<li><span class="w">${esc(o.w)}</span><span class="ar">→</span>${o.sg.map(s=>`<button class="sug" data-fix="${i}" data-to="${esc(s)}">${esc(s)}</button>`).join('')}<span class="grow"></span><button data-ign="${i}">IGNORE</button><button data-add="${i}">ADD</button></li>`).join(''):'';
+  $('fixAll').hidden=issues.length<2;
+  $('memoInfo').textContent=issues.length?`${issues.length} 件の綴り候補`:'綴りの誤りは見つかりません';
+}
+function replaceWord(w,to){const ta=$('memo');ta.value=ta.value.replace(new RegExp(`\\b${w}\\b`,'g'),to);S.memo=ta.value;save()}
+
+/* ---------- memo input ---------- */
+function insert(s){const ta=$('memo'),a=ta.selectionStart,b=ta.selectionEnd,v=ta.value;
+  let pre=(s==='℃'&&/\d$/.test(v.slice(0,a)))?' ':'';
+  if(s==='→'||s==='←'){if(a&&!/\s$/.test(v.slice(0,a)))pre=' ';s=s+(/^\s/.test(v.slice(b))?'':' ')}
+  ta.setRangeText(pre+s,a,b,'end');ta.focus();S.memo=ta.value;save();memoStat()}
+const REP=[[/->$/,' → '],[/<-$/,' ← '],[/;u$/,'↑'],[/;d$/,'↓'],[/;x$/,'×'],[/(\d);c$/,'$1 ℃'],[/;c$/,'℃'],[/;t$/,()=>`[${hhmm()}] `]];
+function autoRep(e){if(!S.opt.auto||e.inputType!=='insertText')return;const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return;
+  const before=ta.value.slice(0,a);for(const[re,to]of REP){const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
+    ta.setRangeText(rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a,'end');break}}}
+function memoStat(){const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?msg:'コピーできませんでした。手動で選択してください')}}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('off');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('off'),2600)}
+
+/* ---------- routing + Branch Resolve ---------- */
+const SCREENS=['menu','run','route','memo','config'];
+function show(name){
+  if(!SCREENS.includes(name))name='menu';
+  document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
+  $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
+  if(name==='run')renderRun();
+  if(name==='route'){$('routeText').value=S.route;renderTree()}
+  if(name==='memo'){$('memo').value=S.memo;memoStat()}
+  if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
+  if(name==='menu')tick();
+  window.scrollTo(0,0);
+}
+const route=()=>show(location.hash.slice(1)||'menu');
+addEventListener('hashchange',route);
+let busy=false;
+$('branches').addEventListener('click',e=>{const b=e.target.closest('.branch');if(!b||busy)return;busy=true;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  b.classList.add('chosen');$('branches').classList.add('resolving');
+  setTimeout(()=>{busy=false;location.hash=b.dataset.to},reduce?90:520)});
+
+/* ---------- events ---------- */
+$('go').onclick=toggle;$('plus').onclick=()=>adjust(60);$('minus').onclick=()=>adjust(-60);
+$('reset').onclick=()=>{S.endAt=null;S.remain=step()?.sec??0;fired=false;save();renderRun()};
+$('prev').onclick=()=>setStep(S.cur-1);$('done').onclick=complete;
+$('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)setStep(+b.dataset.i)};
+$('routeText').addEventListener('input',renderTree);
+$('routeSample').onclick=()=>{$('routeText').value=SAMPLE;renderTree()};
+$('routeApply').onclick=()=>{const t=$('routeText').value,p=parse(t);if(!p.steps.length){$('routeErr').textContent='工程が1つもありません';return}
+  const same=t===S.route;S.route=t;R=p;if(!same){S.doneIx=[];setStep(0)}else save();toast(same?'変更はありません':'ROUTE APPLIED · Step 1 から');};
+document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b)insert(b.dataset.ins)});
+$('stamp').onclick=()=>insert(`[${hhmm()}] `);
+$('copy').onclick=()=>copyText($('memo').value,'COPIED · ELNに貼り付けできます');
+$('memo').addEventListener('input',e=>{autoRep(e);S.memo=$('memo').value;save();memoStat();if(issues.length)$('issues').innerHTML='',issues=[],$('fixAll').hidden=true});
+$('memo').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();check()}});
+$('check').onclick=check;
+$('fixAll').onclick=()=>{issues.forEach(o=>replaceWord(o.w,o.sg[0]));check()};
+$('clearMemo').onclick=()=>{if($('clearMemo').dataset.arm){$('memo').value='';S.memo='';save();delete $('clearMemo').dataset.arm;$('clearMemo').textContent='CLEAR';memoStat();$('issues').innerHTML=''}else{$('clearMemo').dataset.arm=1;$('clearMemo').textContent='CLEAR? もう一度押す';setTimeout(()=>{delete $('clearMemo').dataset.arm;$('clearMemo').textContent='CLEAR'},3000)}};
+$('issues').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fix!==undefined)replaceWord(issues[b.dataset.fix].w,b.dataset.to);
+  if(b.dataset.ign!==undefined){S.ignore.push(issues[b.dataset.ign].w);save()}
+  if(b.dataset.add!==undefined){S.dict.push(issues[b.dataset.add].w);save();toast('辞書に追加しました')}
+  check()};
+for(const[id,k]of[['optAuto','auto'],['optLog','log'],['optBeep','beep'],['optSplash','splash']])$(id).onchange=e=>{S.opt[k]=e.target.checked;save()};
+$('dictSave').onclick=()=>{S.dict=[...new Set($('dictText').value.split(/\s+/).filter(Boolean))];save();toast('辞書を保存しました')};
+$('exportBtn').onclick=()=>copyText(JSON.stringify({app:'amadeus-synthesis',v:1,route:S.route,memo:S.memo,dict:S.dict,opt:S.opt}),'BACKUP COPIED');
+$('importBtn').onclick=()=>{try{const d=JSON.parse($('importText').value);if(d.app!=='amadeus-synthesis')throw 0;
+  S.route=d.route??S.route;S.memo=d.memo??'';S.dict=d.dict||[];S.opt={...S.opt,...(d.opt||{})};R=parse(S.route);S.doneIx=[];setStep(0);$('importMsg').textContent='復元しました';$('importText').value=''}catch(e){$('importMsg').textContent='読み込めない形式です'}};
+
+/* ---------- live-reload state ---------- */
+window.claude?.hot?.snapshot?.(()=>S);
+const boot=d=>{if(d&&d.route){S={...S,...d};R=parse(S.route)}if(S.cur>=R.steps.length)S.cur=0;route()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+
+/* ---------- splash (A-UI-01) ---------- */
+const sp=$('splash');
+if(!S.opt.splash){sp.remove()}else{const end=()=>{if(!sp.isConnected)return;sp.classList.add('out');setTimeout(()=>sp.remove(),360)};
+  sp.addEventListener('click',end);setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?700:1900)}
+}
+</script>
+</body>
+</html>

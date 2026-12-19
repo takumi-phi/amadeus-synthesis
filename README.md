@@ -1,0 +1,23 @@
+# Amadeus Synthesis
+
+有機合成実験の記録支援アプリ。Amadeus（論文執筆支援）の姉妹版。
+
+- 公開URL：https://takumi-phi.github.io/amadeus-synthesis/
+- 構想：Notion「Amadeus Synthesis（仮称）｜有機合成実験の記録支援アプリ構想」
+
+## 機能
+
+| 画面 | 内容 |
+| --- | --- |
+| RUN | カウントダウンタイマー、現在時刻（秒まで）と終了予定、次工程、現在地の階層表示、進捗 |
+| ROUTE | 字下げで合成ルートを組む。`| 30` の行が30分の工程（`90s`・`1h30m` も可） |
+| MEMO | 英文メモ。→←↑↓℃ボタン、`->` `;c` などの置き換え、綴りの確認、ELNへのコピー |
+| CONFIG | 置き換え・自動記録・音・起動演出の切り替え、辞書、バックアップと復元 |
+
+US配列・入力モードENGのまま記録を完結できることが設計方針。
+
+## 構成
+
+- `index.html` 1枚（HTML/CSS/JavaScript、ビルドなし、外部ライブラリなし、外部通信なし）
+- 保存はブラウザ内（localStorage）。端末間の同期はしない。CONFIG の COPY BACKUP で写しを取る
+- 試験：`node tests/smoke.js`（Playwright・Chromium）。GitHub Actions でも実行
