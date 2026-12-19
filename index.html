@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Amadeus Synthesis</title>
-<meta name="claude:search" content="Amadeus Synthesis is a dark, crimson-accented lab companion for organic synthesis experiments. It shows a live clock with seconds, a countdown timer for the current step, the next step, and a breadcrumb of where you are in the route, and offers an English memo pad with arrow and degree-Celsius buttons, spell checking and a copy button for pasting into an electronic lab notebook (ELN).">
+<meta name="claude:search" content="Amadeus Synthesis is a dark, crimson-accented lab companion for organic synthesis experiments. It shows a live clock with seconds, a countdown timer for the current step, the next step, and a breadcrumb of where you are in the route, and offers an English memo pad with arrow and degree-Celsius buttons, reusable phrase templates with short abbreviations, spell checking and a copy button for pasting into an electronic lab notebook (ELN).">
 <style>
 :root{color-scheme:dark;--bg:#000;--panel:#0b0b0e;--fg:#e8e6e3;--muted:#8d8d96;--line:#1f1f25;--accent:#b3122e;--hi:#e0334f;--soft:#2a1016;--ok:#7fb3a6;--fade:320ms}
 *{box-sizing:border-box;min-width:0}
@@ -137,6 +137,20 @@ code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padd
 .issues button{min-height:36px;padding:2px 10px;font-size:14px}
 .issues .sug{font-family:ui-monospace,Menlo,monospace}
 .issues .grow{flex:1}
+.phr{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.phr button{display:inline-flex;align-items:baseline;gap:8px;max-width:100%;min-height:40px;padding:6px 12px;border-radius:20px;font-size:14px;text-align:left}
+.phr button b{color:var(--hi);font:12px ui-monospace,Menlo,monospace;flex:none}
+.phr button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+.phead{display:flex;align-items:center;gap:8px;margin-top:14px}
+.phead .k{font-size:11px;letter-spacing:.35em;color:var(--hi);flex:1}
+.phead button{min-height:36px;padding:2px 12px;font-size:13px;letter-spacing:.15em}
+.ped{list-style:none;margin:0 0 10px;padding:0}
+.ped li{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:6px;align-items:start;border-top:1px solid var(--line);padding:8px 0}
+.ped input{font:14px ui-monospace,Menlo,monospace;padding:8px}
+.ped textarea{font:14px/1.5 ui-monospace,Menlo,monospace;min-height:44px;padding:8px}
+.ped .b{display:flex;gap:4px}
+.ped .b button{min-width:40px;padding:4px 8px}
+@media (max-width:520px){.ped li{grid-template-columns:minmax(0,1fr) auto}.ped textarea{grid-column:1/-1;grid-row:2}}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
 .kv dt{font-family:ui-monospace,Menlo,monospace;color:var(--hi)}.kv dd{margin:0;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--soft);border:1px solid var(--accent);border-radius:6px;padding:8px 16px;font-size:14px;z-index:20;transition:opacity .3s}
@@ -310,6 +324,13 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
    <button id="stamp" class="txt" aria-label="現在時刻を挿入">TIME</button>
    <button id="copy" class="primary txt">COPY</button>
   </div>
+  <div class="phead"><span class="k">PHRASES</span><button id="phAdd" aria-label="選択中の文を定型文に登録">+ SELECTION</button><button id="phEdit" aria-expanded="false">EDIT</button></div>
+  <div class="phr" id="phr" role="toolbar" aria-label="定型文の挿入"></div>
+  <div id="phPanel" hidden>
+   <p class="muted small">略語（英数字）を付けると、メモで <code>//略語</code> に続けて空白か Tab を打つだけで展開される。本文には <code>{_}</code>（展開後のカーソル位置。数値などを打ったら Tab で文末へ）、<code>{time}</code>（時:分）、<code>{time:s}</code>（時:分:秒）、<code>{step}</code>（RUNの現在の工程）を書ける。最初の6件は見本。</p>
+   <ul class="ped" id="ped"></ul>
+   <div class="row"><button id="phNew">+ NEW PHRASE</button><button id="phDone" class="primary">DONE</button></div>
+  </div>
   <textarea id="memo" lang="en" spellcheck="true" autocapitalize="off" autocorrect="off" aria-label="英文メモ" placeholder="Cooled 25 ℃ → 5 ℃, added NaBH4 portionwise."></textarea>
   <div class="row" style="margin-top:8px">
    <button id="check">CHECK SPELLING</button>
@@ -325,6 +346,7 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
    <dt>;u ;d</dt><dd>↑ ↓</dd>
    <dt>;c</dt><dd>℃（「25;c」→「25 ℃」）</dd>
    <dt>;x ;t</dt><dd>× と現在時刻</dd>
+   <dt>//略語 + 空白</dt><dd>登録した定型文を展開（Tab でも可）</dd>
    <dt>Ctrl/⌘+Enter</dt><dd>綴りの確認</dd>
   </dl>
  </section>
@@ -340,7 +362,7 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
   <textarea id="dictText" rows="5" spellcheck="false" autocapitalize="off" aria-label="追加した語"></textarea>
   <div class="row" style="margin-top:8px"><button id="dictSave">SAVE</button></div>
   <h2>BACKUP</h2>
-  <p class="muted small">保存先はこのブラウザの中だけ。ルート・メモ・辞書を文字列で写し取れる。</p>
+  <p class="muted small">保存先はこのブラウザの中だけ。ルート・メモ・定型文・辞書を文字列で写し取れる。</p>
   <div class="row"><button id="exportBtn">COPY BACKUP</button></div>
   <textarea id="importText" rows="3" spellcheck="false" aria-label="バックアップを貼り付け" placeholder="バックアップを貼り付けて RESTORE" style="margin-top:8px"></textarea>
   <div class="row" style="margin-top:8px"><button id="importBtn">RESTORE</button><span class="muted small" id="importMsg"></span></div>
@@ -380,7 +402,14 @@ const SAMPLE=`Route A: Boc-amino alcohol
     Purification
       Flash column (hexane/EtOAc) | 45`;
 
-let S={route:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
+const PHRASES=[
+ {key:'st',text:'The mixture was stirred at {_} ℃ for '},
+ {key:'tlc',text:'TLC (hexane/EtOAc = {_}) showed complete consumption of the starting material.'},
+ {key:'q',text:'The reaction was quenched with sat. NH4Cl aq. at 0 ℃.'},
+ {key:'ex',text:'The aqueous layer was extracted with EtOAc ×3. The combined organic layers were washed with brine, dried over Na2SO4, filtered and concentrated under reduced pressure.'},
+ {key:'fc',text:'The residue was purified by flash column chromatography (hexane/EtOAc = {_}) to give '},
+ {key:'log',text:'[{time:s}] {step}: {_}'}];
+let S={phrases:PHRASES,route:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S={...S,...d,opt:{...S.opt,...(d.opt||{})}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -502,6 +531,23 @@ function suggest(w){
   return best.sort((a,b)=>a[0]-b[0]||a[1].length-b[1].length).slice(0,3).map(x=>x[1]);
 }
 const keepCase=(src,w)=>src[0]===src[0].toUpperCase()&&src.slice(1)===src.slice(1).toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
+/* ---------- phrases ---------- */
+function expand(t){return t.replace(/\{time:s\}/g,hms(new Date())).replace(/\{time\}/g,hhmm()).replace(/\{step\}/g,step()?.title||'')}
+let phEnd=null;
+function putPhrase(t,from,to){const ta=$('memo'),v=ta.value;from??=ta.selectionStart;to??=ta.selectionEnd;
+  let x=expand(t);const pre=from&&!/\s$/.test(v.slice(0,from))?' ':'';x=pre+x;
+  const c=x.indexOf('{_}');x=x.replace(/\{_\}/g,'');
+  ta.setRangeText(x,from,to,'end');phEnd=null;if(c>=0){const p=from+c;ta.setSelectionRange(p,p);phEnd=ta.value.length-(v.length-to)}
+  ta.focus();S.memo=ta.value;save();memoStat()}
+function renderPhr(){
+  $('phr').innerHTML=S.phrases.length?S.phrases.map((p,i)=>`<button data-ph="${i}" title="${esc(p.text)}">${p.key?`<b>//${esc(p.key)}</b>`:''}<span>${esc(p.text.replace(/\{_\}/g,'…'))}</span></button>`).join(''):'<span class="muted small">定型文はまだありません。EDIT から追加できます。</span>';
+}
+function renderPed(){
+  $('ped').innerHTML=S.phrases.map((p,i)=>`<li><input data-k="${i}" value="${esc(p.key||'')}" placeholder="略語" aria-label="略語" autocapitalize="off" autocorrect="off" spellcheck="false"><textarea data-t="${i}" rows="2" aria-label="定型文" lang="en" spellcheck="true" autocapitalize="off" autocorrect="off">${esc(p.text)}</textarea><span class="b"><button data-up="${i}" aria-label="上へ" ${i?'':'disabled'}>↑</button><button data-del="${i}" class="danger" aria-label="削除">×</button></span></li>`).join('');
+}
+const tryExpand=()=>{const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return false;const m=ta.value.slice(0,a).match(/\/\/([A-Za-z0-9_-]+)$/);
+  const p=m&&S.phrases.find(x=>x.key&&x.key.toLowerCase()===m[1].toLowerCase());if(!p)return false;
+  const from=a-m[0].length;ta.setRangeText('',from,a,'end');putPhrase(p.text,from,from);return true};
 let issues=[];
 function check(){
   const text=$('memo').value,known=new Set([...S.dict,...S.ignore].map(x=>x.toLowerCase()));
@@ -527,7 +573,9 @@ function insert(s){const ta=$('memo'),a=ta.selectionStart,b=ta.selectionEnd,v=ta
   if(s==='→'||s==='←'){if(a&&!/\s$/.test(v.slice(0,a)))pre=' ';s=s+(/^\s/.test(v.slice(b))?'':' ')}
   ta.setRangeText(pre+s,a,b,'end');ta.focus();S.memo=ta.value;save();memoStat()}
 const REP=[[/->$/,' → '],[/<-$/,' ← '],[/;u$/,'↑'],[/;d$/,'↓'],[/;x$/,'×'],[/(\d);c$/,'$1 ℃'],[/;c$/,'℃'],[/;t$/,()=>`[${hhmm()}] `]];
-function autoRep(e){if(!S.opt.auto||e.inputType!=='insertText')return;const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return;
+function autoRep(e){if(e.inputType==='insertText'&&e.data===' '){const ta=$('memo'),a=ta.selectionStart;
+  if(/\/\/[A-Za-z0-9_-]+ $/.test(ta.value.slice(0,a))){ta.setRangeText('',a-1,a,'end');if(tryExpand())return;ta.setRangeText(' ',ta.selectionStart,ta.selectionStart,'end')}}
+  if(!S.opt.auto||e.inputType!=='insertText')return;const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return;
   const before=ta.value.slice(0,a);for(const[re,to]of REP){const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
     ta.setRangeText(rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a,'end');break}}}
 function memoStat(){const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
@@ -542,7 +590,7 @@ function show(name){
   $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
   if(name==='run')renderRun();
   if(name==='route'){$('routeText').value=S.route;renderTree()}
-  if(name==='memo'){$('memo').value=S.memo;memoStat()}
+  if(name==='memo'){$('memo').value=S.memo;memoStat();renderPhr()}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
   if(name==='menu')tick();
   window.scrollTo(0,0);
@@ -565,10 +613,26 @@ $('routeSample').onclick=()=>{$('routeText').value=SAMPLE;renderTree()};
 $('routeApply').onclick=()=>{const t=$('routeText').value,p=parse(t);if(!p.steps.length){$('routeErr').textContent='工程が1つもありません';return}
   const same=t===S.route;S.route=t;R=p;if(!same){S.doneIx=[];setStep(0)}else save();toast(same?'変更はありません':'ROUTE APPLIED · Step 1 から');};
 document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b)insert(b.dataset.ins)});
+$('phr').onclick=e=>{const b=e.target.closest('[data-ph]');if(b)putPhrase(S.phrases[b.dataset.ph].text)};
+const openPed=on=>{$('phPanel').hidden=!on;$('phEdit').setAttribute('aria-expanded',on);$('phEdit').textContent=on?'CLOSE':'EDIT';if(on)renderPed()};
+$('phEdit').onclick=()=>openPed($('phPanel').hidden);$('phDone').onclick=()=>{openPed(false);toast('定型文を保存しました')};
+$('phNew').onclick=()=>{S.phrases.push({key:'',text:''});save();renderPhr();renderPed();$('ped').querySelector('li:last-child textarea').focus()};
+$('phAdd').onclick=()=>{const ta=$('memo'),t=ta.value.slice(ta.selectionStart,ta.selectionEnd).trim();
+  if(!t){toast('メモの中で登録したい文を選択してから押してください');return}
+  S.phrases.push({key:'',text:t});save();renderPhr();openPed(true);toast('定型文に登録しました。略語を付けられます');$('ped').querySelector('li:last-child input').focus()};
+$('ped').addEventListener('input',e=>{const t=e.target;if(t.dataset.k!==undefined)S.phrases[t.dataset.k].key=t.value.replace(/[^A-Za-z0-9_-]/g,'');
+  if(t.dataset.t!==undefined)S.phrases[t.dataset.t].text=t.value;save();renderPhr()});
+$('ped').addEventListener('change',e=>{if(e.target.dataset.k!==undefined)e.target.value=S.phrases[e.target.dataset.k].key});
+$('ped').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!==undefined){if(b.dataset.arm){S.phrases.splice(+b.dataset.del,1)}else{b.dataset.arm=1;b.textContent='削除?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='×'}},3000);return}}
+  if(b.dataset.up!==undefined){const i=+b.dataset.up;[S.phrases[i-1],S.phrases[i]]=[S.phrases[i],S.phrases[i-1]]}
+  save();renderPhr();renderPed()});
 $('stamp').onclick=()=>insert(`[${hhmm()}] `);
 $('copy').onclick=()=>copyText($('memo').value,'COPIED · ELNに貼り付けできます');
-$('memo').addEventListener('input',e=>{autoRep(e);S.memo=$('memo').value;save();memoStat();if(issues.length)$('issues').innerHTML='',issues=[],$('fixAll').hidden=true});
-$('memo').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();check()}});
+$('memo').addEventListener('beforeinput',()=>{phLen=$('memo').value.length});let phLen=0;
+$('memo').addEventListener('input',e=>{if(phEnd!==null)phEnd+=$('memo').value.length-phLen;autoRep(e);S.memo=$('memo').value;save();memoStat();if(issues.length)$('issues').innerHTML='',issues=[],$('fixAll').hidden=true});
+$('memo').addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){if(tryExpand()){e.preventDefault();return}
+  const ta=$('memo');if(phEnd!==null&&ta.selectionStart<=phEnd){e.preventDefault();const p=Math.min(phEnd,ta.value.length);ta.setSelectionRange(p,p);phEnd=null;return}}if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();check()}});
 $('check').onclick=check;
 $('fixAll').onclick=()=>{issues.forEach(o=>replaceWord(o.w,o.sg[0]));check()};
 $('clearMemo').onclick=()=>{if($('clearMemo').dataset.arm){$('memo').value='';S.memo='';save();delete $('clearMemo').dataset.arm;$('clearMemo').textContent='CLEAR';memoStat();$('issues').innerHTML=''}else{$('clearMemo').dataset.arm=1;$('clearMemo').textContent='CLEAR? もう一度押す';setTimeout(()=>{delete $('clearMemo').dataset.arm;$('clearMemo').textContent='CLEAR'},3000)}};
@@ -579,9 +643,9 @@ $('issues').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   check()};
 for(const[id,k]of[['optAuto','auto'],['optLog','log'],['optBeep','beep'],['optSplash','splash']])$(id).onchange=e=>{S.opt[k]=e.target.checked;save()};
 $('dictSave').onclick=()=>{S.dict=[...new Set($('dictText').value.split(/\s+/).filter(Boolean))];save();toast('辞書を保存しました')};
-$('exportBtn').onclick=()=>copyText(JSON.stringify({app:'amadeus-synthesis',v:1,route:S.route,memo:S.memo,dict:S.dict,opt:S.opt}),'BACKUP COPIED');
+$('exportBtn').onclick=()=>copyText(JSON.stringify({app:'amadeus-synthesis',v:1,route:S.route,memo:S.memo,dict:S.dict,phrases:S.phrases,opt:S.opt}),'BACKUP COPIED');
 $('importBtn').onclick=()=>{try{const d=JSON.parse($('importText').value);if(d.app!=='amadeus-synthesis')throw 0;
-  S.route=d.route??S.route;S.memo=d.memo??'';S.dict=d.dict||[];S.opt={...S.opt,...(d.opt||{})};R=parse(S.route);S.doneIx=[];setStep(0);$('importMsg').textContent='復元しました';$('importText').value=''}catch(e){$('importMsg').textContent='読み込めない形式です'}};
+  S.route=d.route??S.route;S.memo=d.memo??'';S.dict=d.dict||[];if(Array.isArray(d.phrases))S.phrases=d.phrases;S.opt={...S.opt,...(d.opt||{})};R=parse(S.route);S.doneIx=[];setStep(0);$('importMsg').textContent='復元しました';$('importText').value=''}catch(e){$('importMsg').textContent='読み込めない形式です'}};
 
 /* ---------- live-reload state ---------- */
 window.claude?.hot?.snapshot?.(()=>S);
