@@ -1,7 +1,7 @@
-// Amadeus Synthesis 自動試験（Chromium）。実行：node tests/smoke.js
+// Amadeus Synthesis 自動試験（Chromium）。実行：node tests/smoke.js（公開版は URL=https://takumi-phi.github.io/amadeus-synthesis/ を付ける）
 const {chromium}=require('playwright');
 const path=require('path');
-const url='file://'+path.resolve(__dirname,'../index.html');
+const url=process.env.URL||'file://'+path.resolve(__dirname,'../index.html');
 let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
 (async()=>{
   const b=await chromium.launch();

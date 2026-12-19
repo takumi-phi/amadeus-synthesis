@@ -20,4 +20,4 @@ US配列・入力モードENGのまま記録を完結できることが設計方
 
 - `index.html` 1枚（HTML/CSS/JavaScript、ビルドなし、外部ライブラリなし、外部通信なし）
 - 保存はブラウザ内（localStorage）。端末間の同期はしない。CONFIG の COPY BACKUP で写しを取る
-- 試験：`node tests/smoke.js`（Playwright・Chromium）。GitHub Actions でも実行
+- 試験：`node tests/smoke.js`（Playwright・Chromium）。GitHub Actions でも実行。公開版に対しては `URL=https://takumi-phi.github.io/amadeus-synthesis/ node tests/smoke.js`
