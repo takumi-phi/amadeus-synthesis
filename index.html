@@ -78,6 +78,11 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .crumb b small{color:var(--hi);font-weight:400;margin-left:4px;font-size:11px;letter-spacing:.15em}
 .run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
 .dial{position:relative;width:min(100%,400px);aspect-ratio:1;margin:auto}
+/* 広い画面：タイマー側を固定し、右の列だけをスクロールさせる */
+@media (min-width:761px){
+ .pin{position:sticky;top:calc(var(--barh,56px) + 16px)}
+ .pin .dial{width:min(100%,400px,max(220px,calc(100dvh - var(--barh,56px) - 250px)))}
+}
 .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
 .dial circle{fill:none;stroke-width:3}
 .dial .track{stroke:var(--line)}
@@ -242,9 +247,9 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 
  <section class="screen" data-screen="run" hidden>
   <h1>RUN</h1>
-  <nav class="crumb" id="crumb" aria-label="現在地"></nav>
   <div class="run">
-   <div>
+   <div class="pin">
+    <nav class="crumb" id="crumb" aria-label="現在地"></nav>
     <div class="dial" id="dial">
      <svg viewBox="0 0 200 200" aria-hidden="true">
       <circle class="tick" cx="100" cy="100" r="93"/>
@@ -411,6 +416,8 @@ const PHRASES=[
  {key:'log',text:'[{time:s}] {step}: {_}'}];
 let S={phrases:PHRASES,route:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S={...S,...d,opt:{...S.opt,...(d.opt||{})}}}catch(e){}
+const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
+setBarH();addEventListener('resize',setBarH);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- route parsing ---------- */

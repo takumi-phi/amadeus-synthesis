@@ -18,6 +18,10 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
     const next=await p.textContent('#nextName');await p.click('#done');
     ok(await p.textContent('#stepName')===next,`${width}px COMPLETEで次工程へ`);
     ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=width,`${width}px 横にはみ出さない`);
+    if(width>760){const top=()=>p.$eval('#dial',e=>e.getBoundingClientRect().top);
+      await p.evaluate(()=>scrollTo(0,200));await p.waitForTimeout(150);const y0=await top();
+      await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(150);const y1=await top(),sc=await p.evaluate(()=>scrollY);
+      ok(sc>400&&Math.abs(y1-y0)<2&&y1>0,`${width}px 右の列をスクロールしてもタイマーは動かない`);await p.evaluate(()=>scrollTo(0,0))}
     ok(!errs.length,`${width}px スクリプトエラーなし ${errs.join(' ')}`);
     await p.close();
   }
