@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Amadeus Synthesis</title>
-<meta name="claude:search" content="Amadeus Synthesis is a dark, crimson-accented lab companion for organic synthesis experiments. It shows a live clock with seconds, a countdown timer for the current step, the next step, and a breadcrumb of where you are in the route, and offers an English memo pad with arrow and degree-Celsius buttons, reusable phrase templates with short abbreviations, spell checking and a copy button for pasting into an electronic lab notebook (ELN).">
+<meta name="claude:search" content="Amadeus Synthesis is a dark, crimson-accented lab companion for organic synthesis experiments. It shows a live clock with seconds, a countdown timer for the current step, the next step, and a breadcrumb of where you are in the route, lets you build the route by tapping (add stages, phases and steps, reorder, set durations) or as indented text, and offers an English memo pad with arrow and degree-Celsius buttons, reusable phrase templates with short abbreviations, spell checking and a copy button for pasting into an electronic lab notebook (ELN).">
 <style>
 :root{color-scheme:dark;--bg:#000;--panel:#0b0b0e;--fg:#e8e6e3;--muted:#8d8d96;--line:#1f1f25;--accent:#b3122e;--hi:#e0334f;--soft:#2a1016;--ok:#7fb3a6;--fade:320ms}
 *{box-sizing:border-box;min-width:0}
@@ -127,6 +127,48 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .tree .lf{color:var(--fg)}
 .tree .dur{color:var(--hi);font-size:12px;margin-left:6px;font-variant-numeric:tabular-nums}
 .err{color:var(--hi);font-size:13px}
+/* ---- ROUTE：VISUAL エディタ ---- */
+.seg{display:flex;gap:0;margin:8px 0 14px}
+.seg button{border-radius:0;min-width:96px;letter-spacing:.25em;font-size:13px}
+.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
+.seg button[aria-pressed=true]{border-color:var(--accent);color:var(--hi);position:relative}
+.ve .g{border-left:1px solid var(--accent);margin:6px 0 6px 0;padding-left:12px}
+.ve>.g{border-left:0;padding-left:0}
+.gh,.st{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:48px}
+.gh{padding:4px 0}
+.gh .lv{font-size:10px;letter-spacing:.3em;color:var(--hi);width:64px;flex:none}
+.gh .ti{flex:1 1 200px;font-weight:600;background:transparent;border-color:transparent}
+.gh .ti:hover{border-color:var(--line)}
+.gh .tot{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tg{min-height:36px;min-width:36px;padding:0;border:0;background:none;color:var(--hi);font-size:14px;transition:transform .15s}
+.g.shut>.gh .tg{transform:rotate(-90deg)}
+.g.shut>.gk{display:none}
+.st{border-top:1px solid var(--line);padding:6px 0}
+.st .n{width:28px;flex:none;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.st .ti{flex:1 1 220px}
+.st .du{flex:0 0 92px;text-align:right;font-variant-numeric:tabular-nums}
+.st .du.bad{border-color:var(--hi);color:var(--hi)}
+.st.now{background:linear-gradient(90deg,var(--soft),transparent 70%)}
+.st.now .n{color:var(--hi);font-weight:700}
+.ops{display:flex;gap:4px;flex:none}
+.ops button{min-height:36px;min-width:36px;padding:0 8px;font-size:14px;color:var(--muted)}
+.ops button:hover{color:var(--fg)}
+.ops .del:hover{color:var(--hi)}
+.adds{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px 34px}
+.adds button{min-height:36px;padding:2px 12px;font-size:13px;border-style:dashed;color:var(--muted)}
+.adds button:hover{color:var(--fg)}
+.adds button.main{color:var(--hi);border-color:var(--soft)}
+.dock{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px calc(-1*max(16px,env(safe-area-inset-left))) 0;
+ padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));background:rgba(0,0,0,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock .msg{flex:1;font-size:13px;color:var(--muted);min-width:140px}
+.dock .msg.dirty{color:var(--hi)}
+@media (max-width:520px){
+ .gh{gap:4px}.gh .lv{width:auto;letter-spacing:.2em}.gh .tot{flex:1;text-align:right}.gh .ti{flex-basis:100%;order:3}
+ .ops{gap:3px}.ops button{min-width:34px;padding:0 6px}
+ .dock .msg{flex-basis:100%;order:-1;font-size:12px}.dock #routeApply{flex:1}
+ .st .ti{flex-basis:calc(100% - 34px)}.st .du{margin-left:34px;flex:1 1 80px}
+ .adds{padding-left:0}
+}
 code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:13px}
 
 /* ---- MEMO ---- */
@@ -299,21 +341,30 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 
  <section class="screen" data-screen="route" hidden>
   <h1>ROUTE</h1>
-  <p class="muted small">字下げ（空白2つ）で階層を作る。<code>|</code> の後ろに時間を書いた行が工程になる（<code>5</code>＝5分、<code>90s</code>、<code>1h30m</code>）。時間のない末端の行は手動で進める工程。すべて英字のまま入力できる。</p>
-  <div class="route">
-   <div>
-    <textarea id="routeText" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="合成ルート"></textarea>
-    <div class="row" style="margin-top:8px">
-     <button id="routeApply" class="primary">APPLY</button>
-     <button id="routeSample">SAMPLE</button>
-     <span class="err" id="routeErr"></span>
+  <div class="seg" role="group" aria-label="編集方法"><button id="modeVis" aria-pressed="true">VISUAL</button><button id="modeTxt" aria-pressed="false">TEXT</button></div>
+  <div id="vis">
+   <p class="muted small">名前はタップしてそのまま書き換える。時間は <code>30</code>（分）・<code>1h30m</code>・<code>90s</code>。空欄の工程は手動で進める。工程名は候補から選ぶと時間も入る。↑↓は段階をまたいで隣の工程群へ移せる。</p>
+   <datalist id="stepList"></datalist>
+   <div class="ve" id="ve"></div>
+  </div>
+  <div id="txt" hidden>
+   <p class="muted small">字下げ（空白2つ）で階層を作る。<code>|</code> の後ろに時間を書いた行が工程になる（<code>5</code>＝5分、<code>90s</code>、<code>1h30m</code>）。時間のない末端の行は手動で進める工程、末尾が <code>:</code> の行は中身が空の工程群。</p>
+   <div class="route">
+    <div>
+     <textarea id="routeText" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="合成ルート"></textarea>
+     <div class="row" style="margin-top:8px"><button id="routeSample">SAMPLE</button></div>
+    </div>
+    <div>
+     <h2 style="margin-top:0;border:0;padding:0">PREVIEW</h2>
+     <ul class="tree" id="tree"></ul>
     </div>
    </div>
-   <div>
-    <h2 style="margin-top:0;border:0;padding:0">PREVIEW</h2>
-    <ul class="tree" id="tree"></ul>
-    <p class="muted small" id="routeSum"></p>
-   </div>
+  </div>
+  <div class="dock">
+   <button id="undo" aria-label="元に戻す">↶ UNDO</button>
+   <span class="msg" id="routeMsg" role="status"></span>
+   <button id="revert">REVERT</button>
+   <button id="routeApply" class="primary">APPLY</button>
   </div>
  </section>
 
@@ -420,6 +471,7 @@ const PHRASES=[
  {key:'log',text:'[{time:s}] {step}: {_}'}];
 let S={phrases:PHRASES,route:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S={...S,...d,opt:{...S.opt,...(d.opt||{})}}}catch(e){}
+if(typeof S.draft!=='string')S.draft=S.route;
 const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
 setBarH();addEventListener('resize',setBarH);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -436,12 +488,13 @@ function parse(text){
   const lines=text.replace(/\t/g,'  ').split('\n').map((l,i)=>({raw:l,i})).filter(o=>o.raw.trim());
   const nodes=lines.map(o=>{const ind=o.raw.match(/^ */)[0].length;let body=o.raw.trim(),dur=null,bad=false;
     const p=body.lastIndexOf('|');if(p>=0){dur=parseDur(body.slice(p+1));if(isNaN(dur)){bad=true;dur=0}body=body.slice(0,p).trim()}
-    return{ind,title:body,dur,bad,line:o.i+1,kids:[]}});
+    let grp=false;if(dur===null&&/:$/.test(body)){grp=true;body=body.slice(0,-1).trim()}
+    return{ind,title:body,dur,bad,grp,line:o.i+1,kids:[]}});
   const root={ind:-1,kids:[]},stack=[root];
   for(const n of nodes){while(stack.length>1&&stack[stack.length-1].ind>=n.ind)stack.pop();stack[stack.length-1].kids.push(n);stack.push(n)}
   const steps=[],errs=[];
   (function walk(list,path){for(const n of list){if(n.bad)errs.push(`${n.line}行目：時間を読めません`);
-    if(n.dur!==null||!n.kids.length)steps.push({title:n.title,sec:n.dur||0,path:path.slice()});
+    if(n.dur!==null||!n.kids.length&&!n.grp)steps.push({title:n.title,sec:n.dur||0,path:path.slice()});
     if(n.kids.length)walk(n.kids,path.concat(n.title))}})(root.kids,[]);
   return{tree:root.kids,steps,errs};
 }
@@ -516,12 +569,97 @@ function clock(){const now=new Date(),t=hms(now);$('clock').textContent=t;$('clo
   const r=remain(),st=step();$('eta').textContent=st&&st.sec?(S.endAt?(r>0?'この工程の終了予定 '+hms(new Date(Date.now()+r*1000)):'終了時刻を過ぎています'):'START すると終了予定を表示'):''}
 let lastSec=-1;setInterval(()=>{if(S.endAt)tick();const s=new Date().getSeconds();if(s!==lastSec){lastSec=s;clock()}},250);clock();
 
+/* ---------- ROUTE：VISUAL editor ---------- */
+const COMMON=[['Dry flask under N2',600],['Cool to 0 ℃ in ice bath',600],['Cool to -78 ℃',900],['Add dropwise',300],['Add portionwise',600],['Stir at 0 ℃',1800],['Stir at rt',3600],['Warm to rt',600],['Heat to reflux',7200],['Stir overnight',43200],['Check by TLC',0],
+ ['Quench with sat. NH4Cl',120],['Quench with water',120],['Separation: extract with EtOAc ×3',900],['Wash with brine',300],['Dry over Na2SO4, filter',900],['Filter through Celite',600],['Concentrate under reduced pressure',1200],['Flash column chromatography',2700],['Recrystallize',3600],['Dry under high vacuum',3600],['Take NMR',0]];
+const PHASES=['Setup','Reaction','Workup','Purification'];
+const toModel=list=>list.map(n=>{const g=n.dur===null&&(n.kids.length>0||n.grp);return g?{t:n.title,g:true,k:toModel(n.kids)}:{t:n.title,d:n.dur||0}});
+const durText=x=>!x?'':x%60?x+'s':x>=3600?Math.floor(x/3600)+'h'+(x%3600?Math.round(x%3600/60)+'m':''):String(x/60);
+const clean=t=>t.replace(/\|/g,'/').replace(/\s+/g,' ').trim();
+function serialize(list,ind=''){return list.map(n=>n.g?ind+(clean(n.t)||'Untitled').replace(/:$/,'')+(n.k.length?'':':')+(n.k.length?'\n'+serialize(n.k,ind+'  '):''):ind+(clean(n.t)||'New step')+(n.d?' | '+durText(n.d):'')).join('\n')}
+let M=[],hist=[],shut=new Set();
+const getN=path=>{let list=M,n;for(const i of path.split('.').map(Number)){n=list[i];list=n?.k}return n};
+const parentOf=path=>{const a=path.split('.').map(Number),i=a.pop();return{list:a.length?getN(a.join('.')).k:M,i,ppath:a.join('.')}};
+const sumD=n=>n.g?n.k.reduce((a,c)=>a+sumD(c),0):(n.d||0);
+function snap(){hist.push(S.draft);if(hist.length>60)hist.shift();$('undo').disabled=false}
+function commit(rerender=true){S.draft=serialize(M);save();if(rerender)renderVE();else dockMsg()}
+function loadModel(){M=toModel(parse(S.draft).tree)}
+function dockMsg(p){p=p||parse(S.draft);const tot=p.steps.reduce((a,s)=>a+s.sec,0),dirty=S.draft!==S.route;
+  const m=$('routeMsg');m.classList.toggle('dirty',dirty);
+  m.textContent=(p.errs.length?p.errs.join(' / ')+' · ':'')+`${p.steps.length} steps · 合計 ${fmtD(Math.round(tot/60)*60)||'0 min'}`+(dirty?' · 未適用の変更あり':' · 適用済み');
+  $('routeApply').disabled=!dirty;$('revert').disabled=!dirty;$('undo').disabled=!hist.length}
+function renderVE(){
+  let no=0;const live=S.draft===S.route;
+  const lvl=d=>['ROUTE','STAGE','PHASE'][d]||'GROUP';
+  const ops=(p,g)=>`<span class="ops"><button data-op="up" data-p="${p}" aria-label="上へ">↑</button><button data-op="down" data-p="${p}" aria-label="下へ">↓</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
+  const adds=(p,d)=>{const b=[`<button class="main" data-add="step" data-p="${p}">+ STEP</button>`];
+    if(d===0)b.push(`<button data-add="stage" data-p="${p}">+ STAGE</button>`);
+    else if(d===1)PHASES.forEach(x=>b.push(`<button data-add="phase" data-name="${x}" data-p="${p}">+ ${x}</button>`));
+    else b.push(`<button data-add="group" data-p="${p}">+ GROUP</button>`);
+    return`<div class="adds">${b.join('')}</div>`};
+  const node=(n,p,d)=>{
+    if(n.g)return`<div class="g${shut.has(p)?' shut':''}" data-p="${p}"><div class="gh"><button class="tg" data-op="tog" data-p="${p}" aria-label="開閉">▾</button><span class="lv">${lvl(d)}</span><input class="ti" data-p="${p}" value="${esc(n.t)}" aria-label="${lvl(d)} の名前" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>${ops(p)}</div><div class="gk">${n.k.map((c,i)=>node(c,p+'.'+i,d+1)).join('')}${adds(p,d)}</div></div>`;
+    const i=no++;return`<div class="st${live&&i===S.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===S.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p)}</div>`};
+  $('ve').innerHTML=M.map((n,i)=>node(n,String(i),0)).join('')+`<div class="adds" style="padding-left:0"><button class="main" data-add="route">+ ROUTE</button></div>`;
+  const seen=new Set(COMMON.map(c=>c[0]));const own=[];(function w(l){for(const n of l){if(n.g)w(n.k);else if(n.t&&!seen.has(n.t)){seen.add(n.t);own.push(n.t)}}})(M);
+  $('stepList').innerHTML=COMMON.map(c=>`<option value="${esc(c[0])}">`).join('')+own.map(t=>`<option value="${esc(t)}">`).join('');
+  dockMsg();
+}
+function focusP(p,sel='.ti'){const e=document.querySelector(`#ve ${sel}[data-p="${p}"]`);if(e){e.focus();e.select?.();e.scrollIntoView({block:'center',behavior:'smooth'})}}
+function move(p,dir){const{list,i,ppath}=parentOf(p),n=list[i],j=i+dir;
+  if(j>=0&&j<list.length){list.splice(i,1);list.splice(j,0,n);return(ppath?ppath+'.':'')+j}
+  if(!ppath)return null; /* 隣の工程群へ渡す */
+  const{list:pl,i:pi,ppath:gp}=parentOf(ppath),k=pi+dir,tgt=pl[k];
+  if(!tgt||!tgt.g)return null;list.splice(i,1);
+  const base=(gp?gp+'.':'')+k;if(dir<0){tgt.k.push(n);shut.delete(base);return base+'.'+(tgt.k.length-1)}tgt.k.unshift(n);shut.delete(base);return base+'.0'}
+$('ve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;
+  if(b.dataset.op==='tog'){shut.has(p)?shut.delete(p):shut.add(p);b.closest('.g').classList.toggle('shut');return}
+  snap();let focus=null,sel='.ti';
+  if(b.dataset.op==='up'||b.dataset.op==='down'){focus=move(p,b.dataset.op==='up'?-1:1);if(focus===null){hist.pop();toast('これ以上は動かせません');return}shut.clear();commit();
+    const el=document.querySelector(`#ve [data-p="${focus}"] .ops [data-op="${b.dataset.op}"]`);el?.focus();return}
+  if(b.dataset.op==='dup'){const{list,i,ppath}=parentOf(p);list.splice(i+1,0,structuredClone(list[i]));focus=(ppath?ppath+'.':'')+(i+1)}
+  if(b.dataset.op==='del'){const{list,i}=parentOf(p),n=list[i];list.splice(i,1);shut.clear();commit();toast(`「${n.t||'工程'}」を削除しました · UNDO で戻せます`);return}
+  if(b.dataset.add){const a=b.dataset.add;
+    if(a==='route'){M.push({t:'Route '+String.fromCharCode(65+M.length),g:true,k:[{t:'Stage 1',g:true,k:[]}]});focus=String(M.length-1)}
+    else{const g=getN(p);shut.delete(p);
+      if(a==='step')g.k.push({t:'',d:0});
+      if(a==='stage')g.k.push({t:'Stage '+(g.k.filter(x=>x.g).length+1),g:true,k:[]});
+      if(a==='phase')g.k.push({t:b.dataset.name,g:true,k:[{t:'',d:0}]});
+      if(a==='group')g.k.push({t:'Group',g:true,k:[]});
+      focus=p+'.'+(g.k.length-1);if(a==='phase')focus+='.0'}}
+  commit();if(focus!==null)focusP(focus,sel)});
+let editing=null;
+$('ve').addEventListener('focusin',e=>{if(e.target.matches('input')&&editing!==e.target){editing=e.target;snap()}});
+$('ve').addEventListener('focusout',e=>{const t=e.target;if(!t.matches('input'))return;editing=null;
+  if(hist.length&&hist[hist.length-1]===S.draft)hist.pop();
+  if(t.classList.contains('du')){const n=getN(t.dataset.p);if(n&&!t.classList.contains('bad'))t.value=durText(n.d);dockMsg()}});
+$('ve').addEventListener('input',e=>{const t=e.target,n=getN(t.dataset.p);if(!n)return;
+  if(t.classList.contains('ti')){n.t=t.value;
+    const c=COMMON.find(x=>x[0]===t.value);const du=t.parentNode.querySelector('.du');
+    if(c&&du&&!n.d&&c[1]){n.d=c[1];du.value=durText(c[1])}
+    if(n.g){const tot=t.parentNode.querySelector('.tot');}}
+  if(t.classList.contains('du')){const v=parseDur(t.value);t.classList.toggle('bad',isNaN(v));if(!isNaN(v))n.d=v;
+    const tot=[];let el=t.closest('.g');while(el){const gn=getN(el.dataset.p);el.querySelector(':scope>.gh .tot').textContent=fmtD(Math.round(sumD(gn)/60)*60)||'';el=el.parentNode.closest('.g')}}
+  commit(false)});
+$('ve').addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.matches('input'))return;e.preventDefault();
+  if(t.classList.contains('ti')&&t.closest('.st')){t.parentNode.querySelector('.du').focus();t.parentNode.querySelector('.du').select();return}
+  if(t.classList.contains('du')){const{list,i,ppath}=parentOf(t.dataset.p);t.blur();snap();list.splice(i+1,0,{t:'',d:0});commit();focusP((ppath?ppath+'.':'')+(i+1));return}
+  t.blur()});
+function setMode(txt){$('vis').hidden=txt;$('txt').hidden=!txt;$('modeVis').setAttribute('aria-pressed',!txt);$('modeTxt').setAttribute('aria-pressed',txt);
+  try{localStorage.setItem(KEY+'-mode',txt?'txt':'vis')}catch(e){}
+  if(txt){$('routeText').value=S.draft;renderTree()}else{loadModel();renderVE()}}
+function applyDraft(){const p=parse(S.draft);if(!p.steps.length){toast('工程が1つもありません');return}
+  const key=x=>x.path.concat(x.title).join('\u0001'),old=R.steps,ck=old[S.cur]&&key(old[S.cur]),dk=new Set(S.doneIx.map(i=>old[i]&&key(old[i])));
+  S.route=S.draft;R=p;S.doneIx=p.steps.map((x,i)=>dk.has(key(x))?i:-1).filter(i=>i>=0);
+  const ni=p.steps.findIndex(x=>key(x)===ck);
+  if(ni>=0){S.cur=ni;if(!S.endAt&&S.remain>p.steps[ni].sec)S.remain=p.steps[ni].sec;save();toast('ROUTE APPLIED · 進行中の工程はそのまま')}
+  else{setStep(0);toast('ROUTE APPLIED · Step 1 から')}
+  if($('txt').hidden)renderVE();else renderTree()}
 function renderTree(){
-  const li=n=>{const leaf=n.dur!==null||!n.kids.length;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
+  const li=n=>{const leaf=n.dur!==null||!n.kids.length&&!n.grp;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
   const p=parse($('routeText').value);
   $('tree').innerHTML=p.tree.map(li).join('');
-  $('routeErr').textContent=p.errs.join(' / ');
-  $('routeSum').textContent=`${p.steps.length} steps · 合計 ${fmtD(Math.round(p.steps.reduce((a,s)=>a+s.sec,0)/60)*60)}`;
+  dockMsg(p);
 }
 
 /* ---------- spelling ---------- */
@@ -602,7 +740,7 @@ function show(name){
   document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
   $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
   if(name==='run')renderRun();
-  if(name==='route'){$('routeText').value=S.route;renderTree()}
+  if(name==='route'){let m='vis';try{m=localStorage.getItem(KEY+'-mode')||'vis'}catch(e){}hist=[];setMode(m==='txt')}
   if(name==='memo'){$('memo').value=S.memo;memoStat();renderPhr()}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
   if(name==='menu')tick();
@@ -621,10 +759,14 @@ $('go').onclick=toggle;$('plus').onclick=()=>adjust(60);$('minus').onclick=()=>a
 $('reset').onclick=()=>{S.endAt=null;S.remain=step()?.sec??0;fired=false;save();renderRun()};
 $('prev').onclick=()=>setStep(S.cur-1);$('done').onclick=complete;
 $('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)setStep(+b.dataset.i)};
-$('routeText').addEventListener('input',renderTree);
-$('routeSample').onclick=()=>{$('routeText').value=SAMPLE;renderTree()};
-$('routeApply').onclick=()=>{const t=$('routeText').value,p=parse(t);if(!p.steps.length){$('routeErr').textContent='工程が1つもありません';return}
-  const same=t===S.route;S.route=t;R=p;if(!same){S.doneIx=[];setStep(0)}else save();toast(same?'変更はありません':'ROUTE APPLIED · Step 1 から');};
+let tSnap=false;
+$('routeText').addEventListener('focus',()=>{tSnap=false});
+$('routeText').addEventListener('input',()=>{if(!tSnap){snap();tSnap=true}S.draft=$('routeText').value;save();renderTree()});
+$('routeSample').onclick=()=>{snap();S.draft=SAMPLE;save();$('routeText').value=SAMPLE;renderTree()};
+$('modeVis').onclick=()=>setMode(false);$('modeTxt').onclick=()=>setMode(true);
+$('routeApply').onclick=applyDraft;
+$('revert').onclick=()=>{snap();S.draft=S.route;save();setMode(!$('txt').hidden);toast('適用済みのルートに戻しました · UNDO で取り消せます')};
+$('undo').onclick=()=>{if(!hist.length)return;S.draft=hist.pop();save();tSnap=false;setMode(!$('txt').hidden)};
 document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b)insert(b.dataset.ins)});
 $('phr').onclick=e=>{const b=e.target.closest('[data-ph]');if(b)putPhrase(S.phrases[b.dataset.ph].text)};
 const openPed=on=>{$('phPanel').hidden=!on;$('phEdit').setAttribute('aria-expanded',on);$('phEdit').textContent=on?'CLOSE':'EDIT';if(on)renderPed()};
@@ -658,11 +800,11 @@ for(const[id,k]of[['optAuto','auto'],['optLog','log'],['optBeep','beep'],['optSp
 $('dictSave').onclick=()=>{S.dict=[...new Set($('dictText').value.split(/\s+/).filter(Boolean))];save();toast('辞書を保存しました')};
 $('exportBtn').onclick=()=>copyText(JSON.stringify({app:'amadeus-synthesis',v:1,route:S.route,memo:S.memo,dict:S.dict,phrases:S.phrases,opt:S.opt}),'BACKUP COPIED');
 $('importBtn').onclick=()=>{try{const d=JSON.parse($('importText').value);if(d.app!=='amadeus-synthesis')throw 0;
-  S.route=d.route??S.route;S.memo=d.memo??'';S.dict=d.dict||[];if(Array.isArray(d.phrases))S.phrases=d.phrases;S.opt={...S.opt,...(d.opt||{})};R=parse(S.route);S.doneIx=[];setStep(0);$('importMsg').textContent='復元しました';$('importText').value=''}catch(e){$('importMsg').textContent='読み込めない形式です'}};
+  S.route=d.route??S.route;S.draft=S.route;S.memo=d.memo??'';S.dict=d.dict||[];if(Array.isArray(d.phrases))S.phrases=d.phrases;S.opt={...S.opt,...(d.opt||{})};R=parse(S.route);S.doneIx=[];setStep(0);$('importMsg').textContent='復元しました';$('importText').value=''}catch(e){$('importMsg').textContent='読み込めない形式です'}};
 
 /* ---------- live-reload state ---------- */
 window.claude?.hot?.snapshot?.(()=>S);
-const boot=d=>{if(d&&d.route){S={...S,...d};R=parse(S.route)}if(S.cur>=R.steps.length)S.cur=0;route()};
+const boot=d=>{if(d&&d.route){S={...S,...d};if(typeof S.draft!=='string')S.draft=S.route;R=parse(S.route)}if(S.cur>=R.steps.length)S.cur=0;route()};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 
 /* ---------- splash (A-UI-01) ---------- */
