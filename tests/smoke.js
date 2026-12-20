@@ -36,7 +36,7 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   // ROUTE：VISUAL エディタ
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]'); // Stir at 0 ℃ を進行中に
-    await q.goto(url+'#route');await q.waitForTimeout(600);
+    await q.goto(url+'#route');await q.waitForTimeout(600);await q.click('#modeVis');
     const msg=()=>q.textContent('#routeMsg');
     ok((await msg()).includes('16 steps')&&(await msg()).includes('適用済み'),'ROUTE 見本ルートを読み込む');
     // Workup に工程を追加し、候補から選ぶと時間も入る
@@ -80,10 +80,66 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
     ok((await q.textContent('#stepName'))==='Stir at 0 ℃','ROUTE 適用後も進行中の工程を保つ');
     ok((await q.$$eval('#steps button',x=>x.length))===19,'ROUTE 適用した工程数が RUN に出る');
     await q.goto(url+'#route');await q.waitForTimeout(500);
-    ok(await q.$eval('#ve .st.now .ti',e=>e.value)==='Stir at 0 ℃','ROUTE 進行中の工程に印');
+    ok(await q.$eval('#ve .st.now .ti',e=>e.value)==='Stir at 0 ℃','ROUTE 進行中の工程に印（LIST）');
     await q.setViewportSize({width:360,height:800});await q.waitForTimeout(200);
     ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=360,'ROUTE 360px 横にはみ出さない');
     ok(!errs.length,'ROUTE スクリプトエラーなし '+errs.join(' '));await q.close()}
+  // ROUTE：CARDS
+  {const q=await b.newPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]');
+    await q.goto(url+'#route');await q.waitForTimeout(600);
+    const msg=()=>q.textContent('#routeMsg'),draft=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).draft);
+    ok(await q.isVisible('#cv')&&(await q.$$eval('#cv [data-card]',x=>x.length))===16,'CARDS 既定の表示で16枚のカード');
+    ok((await q.$$eval('#cv .sg',x=>x.length))===2&&(await q.$$eval('#cv .sg:first-of-type .col',x=>x.length))===3,'CARDS 段階ごとに Phase の列');
+    ok((await q.textContent('#cv [data-card].now .t'))==='Stir at 0 ℃','CARDS 進行中のカードに NOW');
+    // カードをタップ → シートで編集
+    await q.click('#cv [data-card]:has-text("Warm to rt and stir")');
+    ok(await q.isVisible('#sheet')&&(await q.inputValue('#shT'))==='Warm to rt and stir','CARDS カードをタップで編集シート');
+    {const r=await q.$eval('#sheet .pn',e=>{const b=e.getBoundingClientRect();return[b.top,b.bottom,innerHeight]});ok(r[0]>=0&&r[1]<=r[2]+1,'CARDS シートが画面内に出る（PC）')}
+    ok((await q.textContent('#shLoc')).includes('Reaction'),'CARDS シートに現在地');
+    await q.click('#shChips [data-q="3600"]');ok((await q.inputValue('#shD'))==='1h','CARDS 時間チップで 1 h');
+    await q.fill('#shT','Warm to rt, stir');await q.click('[data-sh="ok"]');
+    ok(!(await q.isVisible('#sheet'))&&(await q.textContent('#cv')).includes('Warm to rt, stir')&&(await q.textContent('#cv')).includes('1 h'),'CARDS DONE で反映');
+    ok((await msg()).includes('未適用'),'CARDS 未適用の表示');
+    // + STEP → シートが開き、候補で時間が入る → Enter, Enter で閉じる
+    const wk=await q.$eval('#cv .sg:first-of-type .col:nth-child(3) .col-b',e=>e.dataset.drop);
+    await q.click(`#cv .addc[data-p="${wk}"]`);
+    ok(await q.isVisible('#sheet')&&await q.evaluate(()=>document.activeElement.id==='shT'),'CARDS + STEP でシートが開く');
+    await q.keyboard.type('Wash with brine');await q.keyboard.press('Enter');
+    ok((await q.inputValue('#shD'))==='5','CARDS 候補を選ぶと時間も入る');await q.keyboard.press('Enter');
+    ok(!(await q.isVisible('#sheet'))&&(await q.$$eval(`#cv [data-drop="${wk}"]>[data-card]`,x=>x.length))===5,'CARDS Workup に5枚目');
+    // シートで次の Phase へ
+    await q.click('#cv [data-card]:has-text("Check by TLC")');await q.click('[data-sh="next"]');
+    ok((await q.textContent('#shLoc')).includes('Workup'),'CARDS PHASE → で次の Phase へ');
+    await q.keyboard.press('Escape');ok(!(await q.isVisible('#sheet')),'CARDS Esc で閉じる');
+    ok(/Workup\n\s+Check by TLC/.test(await draft()),'CARDS 移動が下書きに反映');
+    await q.click('#undo');ok(/3:1\)\n\s+Workup/.test(await draft()),'CARDS UNDO で Phase 移動を戻す');
+    // ドラッグ：Reaction の "Add Et3N" を Workup の先頭へ
+    await q.$eval('#cv .sg:first-of-type .cols',e=>e.scrollIntoView({block:'center'}));await q.waitForTimeout(100);
+    const src=await q.$('#cv [data-card]:has-text("Add Et3N") .hd'),dst=await q.$(`#cv [data-drop="${wk}"]>[data-card]`);
+    const a1=await src.boundingBox(),b1=await dst.boundingBox();
+    await q.mouse.move(a1.x+a1.width/2,a1.y+a1.height/2);await q.mouse.down();
+    await q.mouse.move(a1.x+40,a1.y+20,{steps:4});await q.mouse.move(b1.x+b1.width/2,b1.y+6,{steps:10});await q.mouse.up();
+    ok(/Workup\n\s+Add Et3N/.test(await draft()),'CARDS ドラッグで別の Phase の先頭へ');
+    await q.click('#undo');ok(/Reaction\n\s+Add Et3N/.test(await draft()),'CARDS UNDO でドラッグを戻す');
+    // ⋯ → 削除 → UNDO
+    const n0=await q.$$eval('#cv [data-card]',x=>x.length);
+    await q.click('#cv .sg:first-of-type .col:first-child .more');await q.click('#cv .sg:first-of-type .col:first-child .ops [data-op="del"]');
+    ok((await q.$$eval('#cv [data-card]',x=>x.length))===n0-2,'CARDS ⋯ から Phase ごと削除');
+    await q.click('#undo');ok((await q.$$eval('#cv [data-card]',x=>x.length))===n0,'CARDS UNDO で Phase を戻す');
+    // キーボード：カードで Enter
+    await q.focus('#cv [data-card]');await q.keyboard.press('Enter');ok(await q.isVisible('#sheet'),'CARDS キーボード Enter で開く');await q.keyboard.press('Escape');
+    // APPLY → RUN
+    await q.click('#routeApply');await q.goto(url+'#run');await q.waitForTimeout(400);
+    ok((await q.textContent('#stepName'))==='Stir at 0 ℃'&&(await q.$$eval('#steps button',x=>x.length))===17,'CARDS APPLY 後も進行中の工程を保ち 17 工程');
+    await q.goto(url+'#route');await q.waitForTimeout(400);
+    ok(await q.isVisible('#cv'),'CARDS 表示方法を覚える');
+    for(const w of [375,360]){await q.setViewportSize({width:w,height:800});await q.waitForTimeout(150);
+      await q.evaluate(()=>scrollTo(0,400));await q.click('#cv [data-card]:has-text("Cool to 0")');await q.waitForTimeout(350);
+      {const r=await q.$eval('#sheet .pn',e=>{const b=e.getBoundingClientRect();return[b.top,b.bottom,innerHeight]});ok(r[0]>=0&&Math.abs(r[1]-r[2])<2,`CARDS ${w}px シートが画面下端に出る`)}
+      await q.keyboard.press('Escape');
+      ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`CARDS ${w}px 横にはみ出さない`)}
+    ok(!errs.length,'CARDS スクリプトエラーなし '+errs.join(' '));await q.close()}
   // 記号ボタンの列がスクロールしても残る
   for(const w of [1100,360]){await p.setViewportSize({width:w,height:800});
     await p.fill('#memo',Array.from({length:60},(_,i)=>'Line '+(i+1)+' stirred.').join('\n'));
