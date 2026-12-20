@@ -33,6 +33,16 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   await p.click('#check');await p.click('#fixAll');
   const f=await p.inputValue('#memo');
   ok(f.includes('stirred the solution')&&f.includes('NaHCO3')&&f.includes('THF'),'綴りの訂正（略号は誤りにしない）');
+  // 記号ボタンの列がスクロールしても残る
+  for(const w of [1100,360]){await p.setViewportSize({width:w,height:800});
+    await p.fill('#memo',Array.from({length:60},(_,i)=>'Line '+(i+1)+' stirred.').join('\n'));
+    await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(200);
+    const t=await p.$eval('[data-screen=memo] .tools',e=>e.getBoundingClientRect().top),bh=await p.$eval('.bar',e=>e.offsetHeight),sc=await p.evaluate(()=>scrollY);
+    ok(sc>800&&Math.abs(t-bh)<2,`${w}px メモをスクロールしても記号ボタンが残る`);
+    await p.click('.tools [data-ins="℃"]');ok((await p.inputValue('#memo')).includes('℃'),`${w}px スクロール後も記号ボタンで挿入できる`);
+    ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=w,`${w}px MEMO 横にはみ出さない`);
+    await p.evaluate(()=>scrollTo(0,0))}
+  await p.setViewportSize({width:1280,height:720});
   // 定型文
   await p.fill('#memo','');await p.click('#memo');
   await p.keyboard.type('//st 25');
@@ -48,7 +58,7 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   await p.click('#phDone');
   const n=await p.$$eval('#phr button',x=>x.length);
   await p.reload();await p.waitForTimeout(2200);
-  ok(await p.$$eval('#phr button',x=>x.length)===n&&n===7,'定型文：再読込後も残る');
+  {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
   await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
   ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
   await p.screenshot({path:process.env.SHOT||'/dev/null'}).catch(()=>{});
