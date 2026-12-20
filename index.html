@@ -286,8 +286,29 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 @keyframes fadein{to{opacity:1}}
 @keyframes logo{from{opacity:0;letter-spacing:1.4em;margin-right:-1.4em;filter:blur(4px)}to{opacity:1;letter-spacing:.6em;margin-right:-.6em;filter:none}}
 
+/* ---- AMS 共通の動き：順次せり上がり・最優先の発光・脈打ち・呼吸・押下 ---- */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(224,51,79,0)}40%{box-shadow:0 0 0 6px rgba(224,51,79,.35),0 10px 30px rgba(179,18,46,.45)}100%{box-shadow:0 0 0 0 rgba(224,51,79,0)}}
+@keyframes glowNow{0%{box-shadow:0 0 0 0 rgba(224,51,79,0)}40%{box-shadow:0 0 0 6px rgba(224,51,79,.35),0 10px 30px rgba(179,18,46,.45)}100%{box-shadow:0 0 0 1px var(--accent),0 0 18px -6px var(--accent)}}
+@keyframes flare{0%{filter:drop-shadow(0 0 0 rgba(224,51,79,0))}35%{filter:drop-shadow(0 0 18px rgba(224,51,79,.75))}100%{filter:drop-shadow(0 0 0 rgba(224,51,79,0))}}
+@keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes breathe{0%,100%{opacity:.35;transform:scale(.92)}50%{opacity:1;transform:scale(1)}}
+.enter .rv{animation:rise .42s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 70ms)}
+.enter .rv.hero{animation:rise .42s cubic-bezier(.2,.7,.2,1) both,glow 1.4s ease-out both;animation-delay:calc(var(--i,0) * 70ms),calc(var(--i,0) * 70ms + .4s)}
+.enter .rv.card2.now{animation:rise .42s cubic-bezier(.2,.7,.2,1) both,glowNow 1.4s ease-out both;animation-delay:calc(var(--i,0) * 70ms),calc(var(--i,0) * 70ms + .4s)}
+.flare svg{animation:flare 1.2s ease-out}
+.glowing{animation:glow 1.4s ease-out}
+.nudge{animation:nudge .5s ease-in-out 2,glow 1.4s ease-out}
+.reveal>*{animation:rise .3s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 40ms)}
+.dial.run .lbl::before,.now.run .go::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--hi);margin-right:8px;vertical-align:2px;animation:breathe 1.2s ease-in-out infinite}
+button:not(.branch):not(.card2){transition:transform .12s ease,border-color .2s ease,background-color .2s ease,color .2s ease}
+button:not(.branch):active{transform:scale(.96)}
+.card2:active{transform:scale(.99)}
+.toast{transition:opacity .3s,transform .3s cubic-bezier(.2,.7,.2,1)}
+.toast.off{transform:translate(-50%,10px)}
 @media (prefers-reduced-motion:reduce){
  *{animation:none!important;transition-duration:60ms!important}
+ button:active,.card2:active{transform:none!important}
  .mark .ln,.mark .node,.mark .hex,.splash .logo,.splash .sub{stroke-dashoffset:0;opacity:1}
  .mark .alt{opacity:0}
  .branches.resolving .branch:not(.chosen),.branches.resolving .branch.chosen{transform:none;filter:none}
@@ -587,7 +608,16 @@ const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+'
 /* ---------- timer ---------- */
 const step=()=>R.steps[S.cur];
 const remain=()=>S.endAt?(S.endAt-Date.now())/1000:(S.remain??step()?.sec??0);
-function setStep(i){S.cur=Math.max(0,Math.min(R.steps.length-1,i));S.endAt=null;S.remain=step()?.sec??0;fired=false;save();renderRun()}
+/* AMS 共通の動き */
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stagger(root,sel,hero){if(calm())return;const els=[...root.querySelectorAll(sel)];
+  els.forEach((e,i)=>{e.classList.add('rv');e.style.setProperty('--i',Math.min(i,14))});
+  if(hero)root.querySelector(hero)?.classList.add('hero');
+  root.classList.remove('enter');void root.offsetWidth;root.classList.add('enter');
+  clearTimeout(root._et);root._et=setTimeout(()=>{root.classList.remove('enter');els.forEach(e=>e.classList.remove('rv','hero'))},Math.min(els.length,15)*70+1900)}
+function pulse(el,cls,ms=1900){if(!el||calm())return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);clearTimeout(el['_p'+cls]);el['_p'+cls]=setTimeout(()=>el.classList.remove(cls),ms)}
+function setStep(i){const was=S.cur;S.cur=Math.max(0,Math.min(R.steps.length-1,i));S.endAt=null;S.remain=step()?.sec??0;fired=false;save();renderRun();
+  if(was!==S.cur&&!$('dial').closest('.screen').hidden){pulse($('dial'),'flare');pulse($('nextName').closest('.card'),'glowing');stagger($('crumb'),':scope>*')}}
 let actx=null,fired=false;
 function beep(){if(!S.opt.beep||!actx)return;try{const t0=actx.currentTime;[0,.35,.7].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.3,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.25);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.3)})}catch(e){}}
 function toggle(){
@@ -631,10 +661,11 @@ function renderRun(){
 function tick(){
   const st=step(),r=remain(),tot=st?.sec||0;
   const t=fmt(r);$('time').textContent=st&&(tot||S.endAt)?t:'--:--';
+  $('dial').classList.toggle('run',!!S.endAt&&r>0);$('nowCard').classList.toggle('run',!!S.endAt);
   $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':S.endAt?'REMAINING':'PAUSED';
   $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;
   const up=!!st&&tot>0&&r<=0;$('dial').classList.toggle('up',up);$('dial').classList.toggle('over',r<0);
-  if(up&&S.endAt&&!fired){fired=true;beep();try{navigator.vibrate?.([200,100,200])}catch(e){}toast('TIME UP → '+(R.steps[S.cur+1]?.title||'route end'))}
+  if(up&&S.endAt&&!fired){fired=true;pulse($('nextName').closest('.card'),'nudge');pulse($('dial'),'flare');beep();try{navigator.vibrate?.([200,100,200])}catch(e){}toast('TIME UP → '+(R.steps[S.cur+1]?.title||'route end'))}
   $('nowTime').textContent=st&&tot?t:'--:--';$('nowStep').textContent=st?st.title:'ROUTEを組んでください';
   $('nowPath').textContent=st?st.path.map(short).join(' → '):'';
   $('nowCard').querySelector('.go').textContent=S.endAt?'RUNNING':'RESUME';
@@ -659,7 +690,7 @@ const getN=path=>{let list=M,n;for(const i of path.split('.').map(Number)){n=lis
 const parentOf=path=>{const a=path.split('.').map(Number),i=a.pop();return{list:a.length?getN(a.join('.')).k:M,i,ppath:a.join('.')}};
 const sumD=n=>n.g?n.k.reduce((a,c)=>a+sumD(c),0):(n.d||0);
 function snap(){hist.push(S.draft);if(hist.length>60)hist.shift();$('undo').disabled=false}
-let mode='card';
+let mode='card',animNext=false;
 const renderCur=()=>mode==='card'?renderCards():renderVE();
 function commit(rerender=true){S.draft=serialize(M);save();if(rerender)renderCur();else dockMsg()}
 function loadModel(){M=toModel(parse(S.draft).tree)}
@@ -679,7 +710,9 @@ function renderVE(){
   const node=(n,p,d)=>{
     if(n.g)return`<div class="g${shut.has(p)?' shut':''}" data-p="${p}"><div class="gh"><button class="tg" data-op="tog" data-p="${p}" aria-label="開閉">▾</button><span class="lv">${lvl(d)}</span><input class="ti" data-p="${p}" value="${esc(n.t)}" aria-label="${lvl(d)} の名前" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>${ops(p)}</div><div class="gk">${n.k.map((c,i)=>node(c,p+'.'+i,d+1)).join('')}${adds(p,d)}</div></div>`;
     const i=no++;return`<div class="st${live&&i===S.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===S.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p)}</div>`};
+  const anim=animNext;animNext=false;
   $('ve').innerHTML=M.map((n,i)=>node(n,String(i),0)).join('')+`<div class="adds" style="padding-left:0"><button class="main" data-add="route">+ ROUTE</button></div>`;
+  if(anim)stagger($('ve'),'.gh,.st');
   fillList();dockMsg();
 }
 function fillList(){const seen=new Set(COMMON.map(c=>c[0]));const own=[];(function w(l){for(const n of l){if(n.g)w(n.k);else if(n.t&&!seen.has(n.t)){seen.add(n.t);own.push(n.t)}}})(M);
@@ -740,12 +773,14 @@ function renderCards(){
     cols+=kids.filter(([c])=>c.g).map(([c,q])=>col(c,q)).join('');
     return`<section class="sg"><div class="sg-h"><span class="lv">STAGE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="段階の名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>
     ${cols?`<div class="cols">${cols}</div>`:''}<div class="sg-add">${PHASES.map(x=>`<button data-add="phase" data-name="${x}" data-p="${p}">+ ${x}</button>`).join('')}${loose.length?'':`<button data-add="step" data-p="${p}">+ STEP</button>`}</div></section>`};
+  const anim=animNext;animNext=false;
   $('cv').innerHTML=M.map((n,ri)=>{const p=String(ri);if(!n.g)return stage({t:'Steps',g:true,k:[n]},p);
     const st=n.k.map((c,i)=>[c,p+'.'+i]),loose=st.filter(([c])=>!c.g);
     return`<div class="rt"><span class="lv">ROUTE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="ルートの名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>
     ${loose.length?`<section class="sg"><div class="sg-h"><span class="lv">STEPS</span></div><div class="cols"><div class="col"><div class="col-b" data-drop="${p}">${loose.map(([c,q])=>card(c,q)).join('')}</div></div></div></section>`:''}
     ${st.filter(([c])=>c.g).map(([c,q])=>stage(c,q)).join('')}
     <div class="sg-add" style="margin:-4px 0 22px"><button data-add="stage" data-p="${p}">+ STAGE</button></div>`}).join('')+`<div class="sg-add"><button data-add="route">+ ROUTE</button></div>`;
+  if(anim)stagger($('cv'),'.rt,.sg-h,.col,[data-card]');
   fillList();dockMsg();
 }
 /* カード編集シート */
@@ -833,6 +868,7 @@ function endDrag(e){if(drag.p===null)return;const p=drag.p;drag.p=null;clearInte
   const c=document.querySelector(`#cv [data-card][data-p="${findPath(node)}"]`);c?.focus({preventScroll:true})}
 $('cv').addEventListener('pointerup',endDrag);$('cv').addEventListener('pointercancel',endDrag);
 function setMode(m){if(!['card','vis','txt'].includes(m))m='card';mode=m;
+  if(m!==mode)animNext=true;
   for(const[k,id]of[['card','card'],['vis','vis'],['txt','txt']]){$(id).hidden=m!==k;$('mode'+{card:'Card',vis:'Vis',txt:'Txt'}[k]).setAttribute('aria-pressed',m===k)}
   try{localStorage.setItem(KEY+'-mode',m)}catch(e){}
   if(m==='txt'){$('routeText').value=S.draft;renderTree()}else{loadModel();renderCur()}}
@@ -899,6 +935,7 @@ function check(){
   }
   issues=[...seen.values()];
   $('issues').innerHTML=issues.length?issues.map((o,i)=>`<li><span class="w">${esc(o.w)}</span><span class="ar">→</span>${o.sg.map(s=>`<button class="sug" data-fix="${i}" data-to="${esc(s)}">${esc(s)}</button>`).join('')}<span class="grow"></span><button data-ign="${i}">IGNORE</button><button data-add="${i}">ADD</button></li>`).join(''):'';
+  [...$('issues').children].forEach((e,i)=>e.style.setProperty('--i',i));pulse($('issues'),'reveal');
   $('fixAll').hidden=issues.length<2;
   $('memoInfo').textContent=issues.length?`${issues.length} 件の綴り候補`:'綴りの誤りは見つかりません';
 }
@@ -927,11 +964,12 @@ function show(name){
   if(!SCREENS.includes(name))name='menu';
   document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
   $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
-  if(name==='run')renderRun();
-  if(name==='route'){let m='card';try{m=localStorage.getItem(KEY+'-mode')||'card'}catch(e){}hist=[];setMode(m)}
-  if(name==='memo'){$('memo').value=S.memo;memoStat();renderPhr()}
+  if(name==='run'){renderRun();stagger(document.querySelector('[data-screen=run]'),'.crumb,.dial,.ctl,.card,h2,.steps>li');setTimeout(()=>pulse($('dial'),'flare'),450)}
+  if(name==='route'){animNext=true;let m='card';try{m=localStorage.getItem(KEY+'-mode')||'card'}catch(e){}hist=[];setMode(m)}
+  if(name==='memo'){$('memo').value=S.memo;memoStat();renderPhr();stagger(document.querySelector('[data-screen=memo]'),'.tools,.phead,.phr>button,#memo,.row,h2,.kv')}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
-  if(name==='menu')tick();
+  if(name==='menu'){tick();if(!$('splash')?.isConnected)stagger(document.querySelector('[data-screen=menu]'),'.lead,.branch,.now','.now.run')}
+  if(name==='config')stagger(document.querySelector('[data-screen=config]'),'label,h2,p,textarea,.row')
   window.scrollTo(0,0);
 }
 const route=()=>show(location.hash.slice(1)||'menu');
@@ -997,8 +1035,8 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 
 /* ---------- splash (A-UI-01) ---------- */
 const sp=$('splash');
-if(!S.opt.splash){sp.remove()}else{const end=()=>{if(!sp.isConnected)return;sp.classList.add('out');setTimeout(()=>sp.remove(),360)};
-  sp.addEventListener('click',end);setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?700:1900)}
+if(!S.opt.splash){sp.remove()}else{const end=()=>{if(!sp.isConnected)return;sp.classList.add('out');setTimeout(()=>{sp.remove();menuIn()},360)};
+  sp.addEventListener('click',end);const menuIn=()=>{const m=document.querySelector('[data-screen=menu]');if(!m.hidden)stagger(m,'.lead,.branch,.now','.now.run')};setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?700:1900)}
 }
 </script>
 </body>

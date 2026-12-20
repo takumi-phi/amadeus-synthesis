@@ -33,6 +33,30 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   await p.click('#check');await p.click('#fixAll');
   const f=await p.inputValue('#memo');
   ok(f.includes('stirred the solution')&&f.includes('NaHCO3')&&f.includes('THF'),'綴りの訂正（略号は誤りにしない）');
+  // AMS 共通の動き
+  {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    await q.goto(url);await q.waitForTimeout(2450);
+    ok(await q.$eval('[data-screen=menu]',e=>e.classList.contains('enter')&&e.querySelectorAll('.rv').length===5),'動き：起動演出のあとメニューが順にせり上がる');
+    await q.goto(url+'#run');await q.waitForTimeout(2300);
+    await q.click('#steps button[data-i="2"]');
+    ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');
+    ok(await q.$eval('#nextName',e=>e.closest('.card').classList.contains('glowing')),'動き：NEXT が発光');
+    await q.click('#go');await q.waitForTimeout(300);
+    ok(await q.$eval('#dial',e=>e.classList.contains('run')),'動き：計測中は呼吸する印');
+    await q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));});
+    await q.click('#minus');await q.click('#minus');await q.click('#minus');await q.click('#minus');await q.click('#minus');await q.waitForTimeout(500);
+    ok(await q.$eval('#nextName',e=>e.closest('.card').classList.contains('nudge')),'動き：時間切れで NEXT が脈打つ');
+    await q.goto(url+'#route');await q.waitForTimeout(150);
+    ok(await q.$eval('#cv',e=>e.classList.contains('enter')&&e.querySelectorAll('[data-card].rv').length===16),'動き：ROUTE のカードが順に現れる');
+    await q.waitForTimeout(2600);
+    await q.click('#cv [data-card]:has-text("Stir at 0")');await q.click('[data-sh="ok"]');
+    ok(!(await q.$eval('#cv',e=>e.classList.contains('enter'))),'動き：編集のたびには再生しない');
+    ok(!errs.length,'動き：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  {const c=await b.newContext({reducedMotion:'reduce',viewport:{width:1100,height:900}});const q=await c.newPage();
+    await q.goto(url+'#route');await q.waitForTimeout(1000);
+    ok(await q.$eval('#cv',e=>!e.classList.contains('enter')&&!e.querySelector('.rv')),'動き：動きを減らす設定では再生しない');
+    const anim=await q.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>getComputedStyle(e).animationName!=='none').length);
+    ok(anim===0,'動き：動きを減らす設定ではアニメーション0件');await c.close()}
   // ROUTE：VISUAL エディタ
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]'); // Stir at 0 ℃ を進行中に
