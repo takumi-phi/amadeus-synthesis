@@ -77,7 +77,7 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .crumb b{color:var(--fg);font-weight:700;border-bottom:1px solid var(--hi)}
 .crumb b small{color:var(--hi);font-weight:400;margin-left:4px;font-size:11px;letter-spacing:.15em}
 .run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
-.dial{position:relative;width:min(100%,400px);aspect-ratio:1;margin:auto}
+.dial{position:relative;width:min(100%,400px);aspect-ratio:1;margin:auto;container-type:inline-size}
 /* 広い画面：タイマー側を固定し、右の列だけをスクロールさせる */
 @media (min-width:761px){
  .pin{position:sticky;top:calc(var(--barh,56px) + 16px)}
@@ -88,9 +88,9 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .dial .track{stroke:var(--line)}
 .dial .tick{stroke:#2a2a31;stroke-width:6;stroke-dasharray:.6 4.6}
 .dial .prog{stroke:var(--hi);stroke-linecap:round;transition:stroke-dashoffset .4s linear}
-.dial .inner{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:16%}
+.dial .inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16%;overflow:hidden}
 .dial .lbl{font-size:11px;letter-spacing:.4em;color:var(--muted);margin-right:-.4em}
-.dial .time{font-size:clamp(44px,11vw,76px);font-weight:200;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.dial .time{font-size:clamp(44px,11vw,76px);font-size:19cqi;white-space:nowrap;font-weight:200;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .dial .step{font-size:15px;font-weight:600;overflow-wrap:anywhere;max-width:100%}
 .dial.up .prog{stroke:var(--hi)}
 .dial.up .time{color:var(--hi);animation:blink 1s steps(2) infinite}
@@ -658,9 +658,15 @@ function renderRun(){
   $('prev').disabled=S.cur<=0;
   tick();
 }
+/* 数字を輪の内側に収める（OSごとの字幅の違いに依らない） */
+let fitKey='';
+function fitTime(force){const el=$('time'),d=$('dial'),w=d.clientWidth;if(!w)return;const k=el.textContent.length+':'+w;if(k===fitKey&&!force)return;fitKey=k;
+  el.style.fontSize='';const max=w*.62,cw=el.scrollWidth;if(cw>max)el.style.fontSize=(parseFloat(getComputedStyle(el).fontSize)*max/cw).toFixed(1)+'px'}
+const dialRO=new ResizeObserver(()=>fitTime(true));dialRO.observe($('dial'));
+document.fonts?.ready?.then(()=>fitTime(true));
 function tick(){
   const st=step(),r=remain(),tot=st?.sec||0;
-  const t=fmt(r);$('time').textContent=st&&(tot||S.endAt)?t:'--:--';
+  const t=fmt(r);$('time').textContent=st&&(tot||S.endAt)?t:'--:--';fitTime();
   $('dial').classList.toggle('run',!!S.endAt&&r>0);$('nowCard').classList.toggle('run',!!S.endAt);
   $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':S.endAt?'REMAINING':'PAUSED';
   $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;

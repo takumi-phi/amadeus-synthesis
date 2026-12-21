@@ -33,6 +33,14 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   await p.click('#check');await p.click('#fixAll');
   const f=await p.inputValue('#memo');
   ok(f.includes('stirred the solution')&&f.includes('NaHCO3')&&f.includes('THF'),'綴りの訂正（略号は誤りにしない）');
+  // 時間の数字が輪の内側に収まる（Windows の低い画面・字幅の広い書体を想定）
+  for(const [w,h,font] of [[1229,577,''],[1536,730,''],[1229,577,'"DejaVu Sans",Verdana,sans-serif'],[390,844,'"DejaVu Sans",Verdana,sans-serif']]){
+    const q=await b.newPage({viewport:{width:w,height:h}});await q.goto(url+'#run');await q.waitForTimeout(2300);
+    if(font)await q.addStyleTag({content:`.dial .time{font-family:${font}!important;font-weight:400!important}`});
+    await q.evaluate(()=>document.querySelector('#steps button[data-i="4"]').click());await q.waitForTimeout(200); // 2:00:00 の工程
+    const m=await q.evaluate(()=>{const t=document.getElementById('time').getBoundingClientRect(),c=document.getElementById('ring').getBoundingClientRect(),d=document.getElementById('dial').getBoundingClientRect();
+      return{tw:t.width,inner:c.width*0.8,dx:Math.abs(t.left+t.width/2-(d.left+d.width/2))}});
+    ok(m.tw<=m.inner&&m.dx<2,`${w}x${h}${font?' 広い書体':''} 時間の数字が輪の内側の中央に収まる（${Math.round(m.tw)}/${Math.round(m.inner)}px）`);await q.close()}
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);
