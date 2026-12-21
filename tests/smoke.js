@@ -30,7 +30,8 @@ const SAMPLE=`Route A: Boc-amino alcohol
     Purification
       Flash column (hexane/EtOAc) | 45`;
 const KEY='amadeus-synthesis-v1';
-const seed=st=>{if(!localStorage.getItem('amadeus-synthesis-v1'))localStorage.setItem('amadeus-synthesis-v1',JSON.stringify(st))};
+// 初期データはタブで一度だけ入れる（ページ生成直後の localStorage は空に見えることがあり、再読込のたびに上書きしてしまうため）
+const seed=st=>{if(location.protocol==='about:'||window.name==='as-seeded')return;window.name='as-seeded';if(!localStorage.getItem('amadeus-synthesis-v1'))localStorage.setItem('amadeus-synthesis-v1',JSON.stringify(st))};
 const SEEDED={v:2,exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:''}],active:'e1'};
 const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')));
 (async()=>{
@@ -89,7 +90,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   for(const [label,st,check] of [
     ['手つかずの見本ルートは空にする',{route:SAMPLE,cur:0,doneIx:[],memo:'old note'},async q=>(await q.$$eval('#steps button',x=>x.length))===0&&(await q.textContent('#crumb')).includes('まだ工程がありません')],
     ['自分のルートと進行状況は引き継ぐ',{route:'R\n  A | 5\n  B | 3\n  C | 1',cur:1,doneIx:[0],memo:'old note'},async q=>(await q.textContent('#stepName'))==='B'&&(await q.$$eval('#steps button.done',x=>x.length))===1]]){
-    const q=await rawPage({viewport:{width:1100,height:900}});await q.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[KEY,JSON.stringify(st)]);
+    const q=await rawPage({viewport:{width:1100,height:900}});await q.addInitScript(([k,v])=>{if(location.protocol==='about:'||window.name==='as-seeded')return;window.name='as-seeded';if(!localStorage.getItem(k))localStorage.setItem(k,v)},[KEY,JSON.stringify(st)]);
     await q.goto(url+'#run');await q.waitForTimeout(400);
     ok(await check(q),'移行：'+label);
     await q.goto(url+'#memo');await q.waitForTimeout(300);ok((await q.inputValue('#memo'))==='old note','移行：メモを引き継ぐ（'+label+'）');await q.close()}
@@ -130,10 +131,39 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('[data-xs="del"]');ok((await q.$$eval('#exps .ex',x=>x.length))===2,'並行：削除');
     await q.setViewportSize({width:360,height:800});await q.waitForTimeout(200);ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=360,'並行：360px 横にはみ出さない');
     ok(!errs.length,'並行：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  // BOARD：実験を並べて一覧
+  {const q=await rawPage({viewport:{width:1440,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    const RB='Route B\n  Stir | 5\n  Filter | 3\n  Dry | 10';
+    await q.addInitScript(seed,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'note 1'},
+      {id:'e2',name:'B batch',route:RB,draft:RB,cur:0,doneIx:[],remain:null,endAt:null,memo:''},{id:'e3',name:'Empty',route:'',draft:'',cur:0,doneIx:[],remain:null,endAt:null,memo:''}]});
+    await q.clock.install({time:new Date('2026-12-21T09:00:00')});
+    await q.goto(url);await q.waitForTimeout(2600);
+    await q.click('.branch[data-to="board"]');await q.waitForTimeout(700);
+    ok((await q.evaluate(()=>location.hash))==='#board'&&(await q.$$eval('#board .bx',x=>x.length))===3,'BOARD：メニューから開き、実験が3枚並ぶ');
+    ok(await q.$$eval('#board .bx',x=>{const t=x.map(e=>e.offsetTop);return t[0]===t[1]&&t[1]===t[2]}),'BOARD：広い画面では横に並ぶ');
+    const card=n=>`#board .bx:has(b:text-is("${n}"))`;
+    ok((await q.textContent(card('B batch')+' .bx-step b'))==='Stir'&&(await q.textContent(card('B batch')+' .mt'))==='05:00'&&(await q.textContent(card('Empty'))).includes('ルートはまだありません'),'BOARD：各実験の工程と残り時間');
+    await q.click(card('B batch')+' [data-bx="go"]');await q.clock.fastForward('01:00');await q.waitForTimeout(400);
+    {const t=[await q.textContent(card('B batch')+' .mt'),await q.textContent(card('B batch')+' .badge')];ok(/^0(4:0\d|3:59)$/.test(t[0])&&t[1]==='RUNNING','BOARD：その場で START し時間が進む '+t.join(' '))}
+    ok((await q.evaluate(()=>(d=>d.active)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')))))==='e1','BOARD：操作しても表示中の実験は変わらない');
+    await q.click(card('Exp 1')+' [data-bx="go"]');await q.clock.fastForward('04:30');await q.waitForTimeout(500);
+    ok((await q.textContent(card('B batch')+' .badge'))==='TIME UP'&&(await q.textContent('#toast')).includes('B batch'),'BOARD：時間切れを表示し通知');
+    await q.click(card('B batch')+' [data-bx="done"]');await q.waitForTimeout(300);
+    ok((await q.textContent(card('B batch')+' .bx-step b'))==='Filter'&&(await q.$$eval(card('B batch')+' .segs i.d',x=>x.length))===1,'BOARD：COMPLETE で次の工程へ');
+    ok(await q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps[1].memo.includes('Stir (5 min) - done')&&d.exps[0].memo==='note 1'}),'BOARD：完了の記録はその実験のメモへ');
+    ok((await q.textContent(card('Exp 1')+' .badge'))==='RUNNING','BOARD：他の実験のタイマーはそのまま');
+    await q.click(card('B batch')+' [data-bx="open"]');await q.waitForTimeout(400);
+    ok((await q.evaluate(()=>location.hash))==='#run'&&(await q.textContent('#stepName'))==='Filter','BOARD：OPEN でその実験の RUN へ');
+    await q.click('#exps .ex-board');await q.waitForTimeout(400);ok((await q.evaluate(()=>location.hash))==='#board','BOARD：実験バーの ▦ から開く');
+    await q.click('#bdAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.goto(url+'#board');await q.waitForTimeout(400);
+    ok((await q.$$eval('#board .bx',x=>x.length))===4,'BOARD：+ NEW EXPERIMENT で追加');
+    for(const w of [390,360]){await q.setViewportSize({width:w,height:800});await q.waitForTimeout(200);
+      ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w&&await q.$$eval('#board .bx',x=>{const r=x.map(e=>e.getBoundingClientRect());return r[1].top>=r[0].bottom-1}),`BOARD：${w}px 縦に並び横にはみ出さない`)}
+    ok(!errs.length,'BOARD：スクリプトエラーなし '+errs.join(' '));await q.close()}
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);
-    ok(await q.$eval('[data-screen=menu]',e=>e.classList.contains('enter')&&e.querySelectorAll('.rv').length===5),'動き：起動演出のあとメニューが順にせり上がる');
+    ok(await q.$eval('[data-screen=menu]',e=>e.classList.contains('enter')&&e.querySelectorAll('.rv').length===6),'動き：起動演出のあとメニューが順にせり上がる');
     await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#steps button[data-i="2"]');
     ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');

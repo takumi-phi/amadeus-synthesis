@@ -51,7 +51,8 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 
 /* ---- Branch Resolve ---- */
 .lead{color:var(--muted);letter-spacing:.2em;margin:4px 0 14px;font-size:13px}
-.branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:900px){.branches{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .branch{position:relative;display:block;text-align:left;padding:24px 18px 24px 56px;border:1px solid var(--line);border-radius:4px;background:transparent;
  transition:opacity var(--fade) ease,transform var(--fade) ease,filter var(--fade) ease,border-color var(--fade),box-shadow var(--fade)}
 .branch::before{content:"";position:absolute;left:0;top:50%;width:30px;height:1px;background:var(--accent)}
@@ -86,6 +87,42 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .ex-more{flex:none;min-width:40px;padding:0;border-radius:22px;color:var(--muted)}
 .ex-add{flex:none;border-style:dashed;border-radius:22px;color:var(--muted);letter-spacing:.15em;font-size:13px}
 .nows{display:grid;gap:8px;margin-top:18px}
+/* BOARD：実験を並べて一覧 */
+body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:6px}
+.bx{border:1px solid var(--line);border-radius:6px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--panel);min-width:0;transition:border-color .3s}
+.bx.s-on{border-color:#3a1a22}
+.bx.s-run{border-color:var(--soft)}
+.bx.s-up{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.bx header{display:flex;align-items:center;gap:8px;min-width:0}
+.bx header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.bx .dot{width:8px;height:8px;border-radius:50%;background:#3a3a44;flex:none}
+.bx.s-run .dot{background:var(--hi);animation:breathe 1.2s ease-in-out infinite}.bx.s-up .dot{background:var(--hi)}.bx.s-fin .dot{background:var(--ok)}
+.bx .badge{font-size:10px;letter-spacing:.25em;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:2px 6px;white-space:nowrap}
+.bx.s-run .badge{color:var(--hi);border-color:var(--soft)}.bx.s-up .badge{color:#fff;background:var(--accent);border-color:var(--accent)}.bx.s-fin .badge{color:var(--ok)}
+.bx-main{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
+.mini{position:relative;width:96px;aspect-ratio:1;container-type:inline-size}
+.mini svg{width:100%;height:100%;transform:rotate(-90deg)}
+.mini circle{fill:none;stroke-width:5}.mini .track{stroke:var(--line)}.mini .prog{stroke:var(--hi);stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.bx.s-fin .mini .prog{stroke:var(--ok)}
+.mini .mt{position:absolute;inset:0;display:grid;place-items:center;font-size:19cqi;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
+.bx.s-up .mini .mt{color:var(--hi);font-weight:400}
+.bx-step{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bx-step .k{font-size:10px;letter-spacing:.25em;color:var(--hi)}
+.bx-step .k.nx{color:var(--muted);margin-top:6px}
+.bx-step b{font-weight:600;overflow-wrap:anywhere}
+.bx-step .pth{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.bx-step .nxt{font-size:13px;color:var(--fg);opacity:.8;overflow-wrap:anywhere}
+.bx .segs{margin:0}
+.bx-meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bx-ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px}
+.bx-ctl button,.bx-ctl a{min-height:40px;padding:4px 8px;font-size:13px;letter-spacing:.08em;white-space:nowrap}
+.bx-ctl a{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;color:var(--muted);text-decoration:none;padding-inline:12px}
+.bx-ctl a:hover{border-color:var(--accent);color:var(--fg)}
+.bx-empty{color:var(--muted);font-size:13px}
+.bx-add{border:1px dashed var(--line);border-radius:6px;min-height:120px;color:var(--muted);letter-spacing:.15em;font-size:13px;background:transparent}
+.ex-board{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:22px;color:var(--muted);text-decoration:none;font-size:15px}
+.ex-board:hover{border-color:var(--accent);color:var(--fg)}
 .nows .now{margin-top:0}
 .nows .add{justify-self:start;border-style:dashed;color:var(--muted);letter-spacing:.15em;font-size:13px}
 .empty{border:1px dashed #2a2a31;border-radius:6px;padding:28px 20px;text-align:center;color:var(--muted)}
@@ -383,10 +420,16 @@ button:not(.branch):active{transform:scale(.96)}
    <button class="branch" data-to="run"><b>RUN</b><span>タイマー・次工程・現在地</span></button>
    <button class="branch" data-to="route"><b>ROUTE</b><span>合成ルートと工程を組む</span></button>
    <button class="branch" data-to="memo"><b>MEMO</b><span>英文メモ・綴り確認・ELNへ転記</span></button>
+   <button class="branch" data-to="board"><b>BOARD</b><span>実験を並べて進捗を一覧</span></button>
   </nav>
   <div class="nows" id="nows" aria-label="実験の状況"></div>
  </section>
 
+ <section class="screen" data-screen="board" hidden>
+  <h1>BOARD</h1>
+  <p class="lead" id="bdSum">ALL EXPERIMENTS</p>
+  <div class="board" id="board" aria-label="実験の進捗一覧"></div>
+ </section>
  <section class="screen" data-screen="run" hidden>
   <h1>RUN</h1>
   <div class="run">
@@ -651,7 +694,7 @@ function expState(e){const p=P(e),st=p.steps[e.cur];if(!p.steps.length)return{st
   if(e.endAt)return{st,cls:r<=0?'up':'run',txt:r<=0?'TIME UP':fmt(r),r};
   return{st,cls:'',txt:`${e.cur+1}/${p.steps.length}`}}
 function renderExps(){const bar=$('exps');
-  bar.innerHTML=S.exps.map(e=>{const x=expState(e),on=e===E;return`<button class="ex ${x.cls}" data-ex="${e.id}" aria-pressed="${on}" title="${esc(x.st?x.st.title:'')}"><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="ext">${esc(x.txt)}</span></button>${on?`<button class="ex-more" data-exm="${e.id}" aria-label="${esc(e.name)} の名前・複製・削除">⋯</button>`:''}`}).join('')+`<button class="ex-add" id="exAdd">+ NEW</button>`;
+  bar.innerHTML='<a class="ex-board" href="#board" aria-label="実験を並べて一覧（BOARD）" title="BOARD">▦</a>'+S.exps.map(e=>{const x=expState(e),on=e===E;return`<button class="ex ${x.cls}" data-ex="${e.id}" aria-pressed="${on}" title="${esc(x.st?x.st.title:'')}"><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="ext">${esc(x.txt)}</span></button>${on?`<button class="ex-more" data-exm="${e.id}" aria-label="${esc(e.name)} の名前・複製・削除">⋯</button>`:''}`}).join('')+`<button class="ex-add" id="exAdd">+ NEW</button>`;
   bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
 function updExpTimes(){for(const b of $('exps').querySelectorAll('.ex')){const e=S.exps.find(x=>x.id===b.dataset.ex);if(!e)continue;const x=expState(e);
   b.querySelector('.ext').textContent=x.txt;b.classList.toggle('run',x.cls==='run');b.classList.toggle('up',x.cls==='up');b.classList.toggle('fin',x.cls==='fin')}}
@@ -667,6 +710,39 @@ function switchExp(id,quiet){const e=S.exps.find(x=>x.id===id);if(!e)return;cons
   if(scr==='route'){animNext=ch;setMode(mode)}
   if(scr==='memo'){$('memo').value=E.memo;memoStat();$('issues').innerHTML='';issues=[];$('fixAll').hidden=true}
   tick()}
+/* ---------- BOARD ---------- */
+function withExp(e,fn){const pe=E;if(e===pe){fn();return}E=e;R=P(e);try{fn()}finally{E=pe;R=P(pe);$('memo').value=E.memo}}
+function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expRemain(e):0,tot=st?.sec||0;
+  const left=p.steps.slice(e.cur).reduce((a,s,i)=>a+(i?s.sec:Math.max(0,r)),0);
+  const badge=!n?'NO ROUTE':x.cls==='fin'?'DONE':x.cls==='up'?'TIME UP':x.cls==='run'?'RUNNING':st&&!tot?'MANUAL':'PAUSED';
+  const time=!st?'--:--':x.cls==='fin'?'DONE':x.cls==='up'?'+'+fmt(r):(tot||e.endAt)?fmt(r):'--:--';
+  const off=x.cls==='fin'?0:tot?Math.round(1000*(1-Math.max(0,r)/tot)):1000;
+  const eta=left>0&&x.cls!=='fin'?(e.endAt?'終了予定 '+hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
+  const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · '+eta:''):'ROUTE で工程を組むと進捗が出ます';
+  return{p,x,st,n,badge,time,off,meta}}
+const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e===E].join('|');
+function renderBoard(){const box=$('board');if(!box)return;
+  const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
+  $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
+  box.innerHTML=S.exps.map((e,i)=>{const d=all[i],nx=d.p.steps[e.cur+1];
+    return`<article class="bx${d.x.cls?' s-'+d.x.cls:''}${e===E?' s-on':''}" data-ex="${e.id}" data-k="${esc(bxKey(e,d))}" aria-label="${esc(e.name)}">
+    <header><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="badge">${d.badge}</span></header>
+    ${d.n?`<div class="bx-main"><div class="mini"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="prog" cx="50" cy="50" r="44" pathLength="1000" stroke-dasharray="1000" style="stroke-dashoffset:${d.off}"/></svg><span class="mt">${d.time}</span></div>
+     <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>
+     <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
+    <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
+    <div class="bx-meta">${d.meta}</div>
+    <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button><a href="#run" data-bx="open">OPEN</a></div>`
+    :`<p class="bx-empty">ルートはまだありません。</p><div class="bx-ctl"><a href="#route" data-bx="open" style="grid-column:1/-1">ROUTE を組む →</a></div>`}
+    </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`}
+function updBoard(){for(const c of $('board').querySelectorAll('.bx')){const e=S.exps.find(x=>x.id===c.dataset.ex);if(!e)continue;const d=bxData(e);
+  if(c.dataset.k!==bxKey(e,d)){renderBoard();return}
+  const mt=c.querySelector('.mt');if(mt){mt.textContent=d.time;c.querySelector('.prog').style.strokeDashoffset=d.off;c.querySelector('.bx-meta').textContent=d.meta}}}
+$('board').addEventListener('click',e=>{if(e.target.closest('#bdAdd')){addExp();return}
+  const b=e.target.closest('[data-bx]');if(!b)return;const c=b.closest('.bx'),ex=S.exps.find(x=>x.id===c.dataset.ex);if(!ex)return;
+  if(b.dataset.bx==='open'){switchExp(ex.id,true);return}
+  withExp(ex,b.dataset.bx==='go'?toggle:complete);renderBoard();
+  const nc=$('board').querySelector(`.bx[data-ex="${ex.id}"]`);pulse(nc,b.dataset.bx==='done'?'glowing':'nudge',900);nc?.querySelector(`[data-bx="${b.dataset.bx}"]`)?.focus({preventScroll:true})});
 function nextName(){let n=S.exps.length+1;while(S.exps.some(x=>x.name==='Exp '+n))n++;return'Exp '+n}
 function addExp(from){const e=blankExp(from?from.name+' (2)':nextName());if(from){e.route=from.route;e.draft=from.route}
   S.exps.push(e);save();switchExp(e.id,true);openExSheet(true);if(!from&&location.hash!=='#route')location.hash='route'}
@@ -768,7 +844,7 @@ function tick(){
 }
 function clock(){const now=new Date(),t=hms(now);$('clock').textContent=t;$('clockBig').textContent=t;
   const r=remain(),st=step();$('eta').textContent=st&&st.sec?(E.endAt?(r>0?'この工程の終了予定 '+hms(new Date(Date.now()+r*1000)):'終了時刻を過ぎています'):'START すると終了予定を表示'):''}
-let lastSec=-1;setInterval(()=>{if(E.endAt)tick();watchAll();const s=new Date().getSeconds();if(s!==lastSec){lastSec=s;clock();if(!$('exps').hidden)updExpTimes();if(!document.querySelector('[data-screen=menu]').hidden)renderNow()}},250);clock();
+let lastSec=-1;setInterval(()=>{if(E.endAt)tick();watchAll();const s=Math.floor(Date.now()/1000);if(s!==lastSec){lastSec=s;clock();if(!$('exps').hidden)updExpTimes();if(!document.querySelector('[data-screen=menu]').hidden)renderNow();if(!document.querySelector('[data-screen=board]').hidden)updBoard()}},250);clock();
 
 /* ---------- ROUTE：VISUAL editor ---------- */
 const COMMON=[['Dry flask under N2',600],['Cool to 0 ℃ in ice bath',600],['Cool to -78 ℃',900],['Add dropwise',300],['Add portionwise',600],['Stir at 0 ℃',1800],['Stir at rt',3600],['Warm to rt',600],['Heat to reflux',7200],['Stir overnight',43200],['Check by TLC',0],
@@ -1053,7 +1129,7 @@ async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('off');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('off'),2600)}
 
 /* ---------- routing + Branch Resolve ---------- */
-const SCREENS=['menu','run','route','memo','config'];
+const SCREENS=['menu','board','run','route','memo','config'];
 function show(name){
   $('exps').hidden=!['run','route','memo'].includes(name);if(!$('exps').hidden)renderExps();
   if(!SCREENS.includes(name))name='menu';
@@ -1063,6 +1139,7 @@ function show(name){
   if(name==='route'){animNext=true;let m='card';try{m=localStorage.getItem(KEY+'-mode')||'card'}catch(e){}hist=[];setMode(m)}
   if(name==='memo'){$('memo').value=E.memo;memoStat();renderPhr();stagger(document.querySelector('[data-screen=memo]'),'.tools,.phead,.phr>button,#memo,.row,h2,.kv')}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
+  if(name==='board'){renderBoard();stagger(document.querySelector('[data-screen=board]'),'.lead,.bx,.bx-add','.bx.s-up,.bx.s-run')}
   if(name==='menu'){tick();renderNow();if(!$('splash')?.isConnected)stagger(document.querySelector('[data-screen=menu]'),'.lead,.branch,.now','.now.run')}
   if(name==='config')stagger(document.querySelector('[data-screen=config]'),'label,h2,p,textarea,.row')
   window.scrollTo(0,0);
