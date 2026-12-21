@@ -138,7 +138,7 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .crumb .sep{color:var(--accent)}
 .crumb b{color:var(--fg);font-weight:700;border-bottom:1px solid var(--hi)}
 .crumb b small{color:var(--hi);font-weight:400;margin-left:4px;font-size:11px;letter-spacing:.15em}
-.run{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.runlay{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
 .dial{position:relative;width:min(100%,400px);aspect-ratio:1;margin:auto;container-type:inline-size}
 /* 広い画面：タイマー側を固定し、右の列だけをスクロールさせる */
 @media (min-width:761px){
@@ -368,6 +368,7 @@ label input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .nudge{animation:nudge .5s ease-in-out 2,glow 1.4s ease-out}
 .reveal>*{animation:rise .3s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 40ms)}
 .dial.run .lbl::before,.now.run .go::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--hi);margin-right:8px;vertical-align:2px;animation:breathe 1.2s ease-in-out infinite}
+.dial .lbl{position:relative}.dial.run .lbl::before{position:absolute;right:100%;top:50%;margin:-3px 8px 0 0}
 button:not(.branch):not(.card2){transition:transform .12s ease,border-color .2s ease,background-color .2s ease,color .2s ease}
 button:not(.branch):active{transform:scale(.96)}
 .card2:active{transform:scale(.99)}
@@ -381,7 +382,7 @@ button:not(.branch):active{transform:scale(.96)}
  .branches.resolving .branch:not(.chosen),.branches.resolving .branch.chosen{transform:none;filter:none}
 }
 @media (max-width:760px){
- .run,.route{grid-template-columns:minmax(0,1fr)}
+ .runlay,.route{grid-template-columns:minmax(0,1fr)}
  .branches{grid-template-columns:minmax(0,1fr);gap:10px}
  .branch{padding:14px 16px 14px 50px;min-height:64px}
  .branch::before{width:26px}.branch::after{left:26px}
@@ -443,7 +444,7 @@ button:not(.branch):active{transform:scale(.96)}
  </section>
  <section class="screen" data-screen="run" hidden>
   <h1>RUN</h1>
-  <div class="run">
+  <div class="runlay">
    <div class="pin">
     <nav class="crumb" id="crumb" aria-label="現在地"></nav>
     <div class="dial" id="dial">

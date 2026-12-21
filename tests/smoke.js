@@ -76,6 +76,13 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     const m=await q.evaluate(()=>{const t=document.getElementById('time').getBoundingClientRect(),c=document.getElementById('ring').getBoundingClientRect(),d=document.getElementById('dial').getBoundingClientRect();
       return{tw:t.width,inner:c.width*0.8,dx:Math.abs(t.left+t.width/2-(d.left+d.width/2))}});
     ok(m.tw<=m.inner&&m.dx<2,`${w}x${h}${font?' 広い書体':''} 時間の数字が輪の内側の中央に収まる（${Math.round(m.tw)}/${Math.round(m.inner)}px）`);await q.close()}
+  // 計測中も輪がずれない（画面の段組みと「計測中」の印が同じ名前で衝突していた）
+  for(const [w,h] of [[1366,768],[1920,1080],[1100,900]]){const q=await b.newPage({viewport:{width:w,height:h}});await q.goto(url+'#run');await q.waitForTimeout(2300);
+    const g=()=>q.evaluate(()=>{const d=document.getElementById('dial').getBoundingClientRect(),v=document.querySelector('#dial svg').getBoundingClientRect(),t=document.getElementById('time').getBoundingClientRect(),l=document.getElementById('dialLbl').getBoundingClientRect();
+      return{dx:Math.abs(v.left-d.left)+Math.abs(v.width-d.width)+Math.abs(v.top-d.top),tx:Math.abs(t.left+t.width/2-(d.left+d.width/2)),lx:Math.abs(l.left+l.width/2-(d.left+d.width/2)),chip:getComputedStyle(document.querySelector('#exps .ex')).display}});
+    const s0=await g();await q.click('#go');await q.waitForTimeout(400);const s1=await g();
+    ok(s0.dx<1&&s1.dx<1&&s1.tx<2&&s1.lx<3&&s1.chip!=='grid',`${w}x${h} 計測中も輪・数字・REMAINING が中央に揃う `+JSON.stringify(s1));
+    await q.goto(url);await q.waitForTimeout(400);ok(await q.$eval('#nows .now.run',e=>getComputedStyle(e).gridTemplateColumns.split(' ').length===3),`${w}px 計測中の実験もメニューの行が崩れない`);await q.close()}
   // (2) 見本ルートなしで始まる
   {const q=await rawPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#route');await q.waitForTimeout(800);
