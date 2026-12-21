@@ -3,8 +3,41 @@ const {chromium}=require('playwright');
 const path=require('path');
 const url=process.env.URL||'file://'+path.resolve(__dirname,'../index.html');
 let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
+// 試験用のルート（アプリには見本ルートを入れない）
+const SAMPLE=`Route A: Boc-amino alcohol
+  Stage 1: Boc protection
+    Setup
+      Dry flask under N2, add amine in DCM | 10
+      Cool to 0 ℃ in ice bath | 10
+    Reaction
+      Add Et3N, then Boc2O dropwise | 5
+      Stir at 0 ℃ | 30
+      Warm to rt and stir | 2h
+      Check by TLC (hexane/EtOAc 3:1)
+    Workup
+      Quench with sat. NH4Cl | 2
+      Separation: extract with DCM ×3 | 15
+      Dry over Na2SO4, filter | 15
+      Concentrate under reduced pressure | 20
+  Stage 2: Reduction
+    Reaction
+      Dissolve ester in THF, cool to 0 ℃ | 10
+      Add LiAlH4 portionwise | 10
+      Stir at 0 ℃ → rt | 1h
+    Workup
+      Fieser quench | 15
+      Filter through Celite | 10
+    Purification
+      Flash column (hexane/EtOAc) | 45`;
+const KEY='amadeus-synthesis-v1';
+const seed=st=>{if(!localStorage.getItem('amadeus-synthesis-v1'))localStorage.setItem('amadeus-synthesis-v1',JSON.stringify(st))};
+const SEEDED={v:2,exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:''}],active:'e1'};
+const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')));
 (async()=>{
   const b=await chromium.launch();
+  const rawCtx=b.newContext.bind(b),rawPage=async o=>(await rawCtx(o)).newPage();
+  b.newContext=async o=>{const c=await rawCtx(o);await c.addInitScript(seed,SEEDED);return c};
+  b.newPage=async o=>(await b.newContext(o)).newPage();
   for(const width of [1100,360]){
     const p=await b.newPage({viewport:{width,height:900}});
     const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -41,6 +74,62 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
     const m=await q.evaluate(()=>{const t=document.getElementById('time').getBoundingClientRect(),c=document.getElementById('ring').getBoundingClientRect(),d=document.getElementById('dial').getBoundingClientRect();
       return{tw:t.width,inner:c.width*0.8,dx:Math.abs(t.left+t.width/2-(d.left+d.width/2))}});
     ok(m.tw<=m.inner&&m.dx<2,`${w}x${h}${font?' 広い書体':''} 時間の数字が輪の内側の中央に収まる（${Math.round(m.tw)}/${Math.round(m.inner)}px）`);await q.close()}
+  // (2) 見本ルートなしで始まる
+  {const q=await rawPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    await q.goto(url+'#route');await q.waitForTimeout(800);
+    ok((await q.$$eval('#cv [data-card]',x=>x.length))===0&&(await q.textContent('#cv')).includes('ルートはまだありません'),'初回：見本ルートは入っていない');
+    await q.click('#modeTxt');ok((await q.inputValue('#routeText'))===''&&!(await q.$('#routeSample')),'初回：TEXT も空で SAMPLE ボタンなし');
+    await q.click('#modeCard');await q.click('#cv [data-add="first"]');
+    ok((await q.$eval('#cv .rt input.nm',e=>e.value))==='Exp 1'&&(await q.$$eval('#cv .col',x=>x.length))===1,'初回：+ ROUTE で実験名のルートと Reaction が用意される');
+    await q.click('#cv .addc');ok((await q.$$eval('#stepList option',x=>x.length))>=20,'初回：工程名の候補（選択式）は残る');
+    await q.keyboard.type('Stir at rt');await q.keyboard.press('Enter');await q.keyboard.press('Enter');await q.click('#routeApply');
+    await q.goto(url+'#run');await q.waitForTimeout(300);{const r=[await q.textContent('#stepName'),await q.textContent('#time')];ok(r[0]==='Stir at rt'&&/^(60:00|1:00:00)$/.test(r[1]),'初回：組んだ工程が RUN に出る '+r.join(' '))}
+    ok(!errs.length,'初回：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  // v1 からの移行
+  for(const [label,st,check] of [
+    ['手つかずの見本ルートは空にする',{route:SAMPLE,cur:0,doneIx:[],memo:'old note'},async q=>(await q.$$eval('#steps button',x=>x.length))===0&&(await q.textContent('#crumb')).includes('まだ工程がありません')],
+    ['自分のルートと進行状況は引き継ぐ',{route:'R\n  A | 5\n  B | 3\n  C | 1',cur:1,doneIx:[0],memo:'old note'},async q=>(await q.textContent('#stepName'))==='B'&&(await q.$$eval('#steps button.done',x=>x.length))===1]]){
+    const q=await rawPage({viewport:{width:1100,height:900}});await q.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[KEY,JSON.stringify(st)]);
+    await q.goto(url+'#run');await q.waitForTimeout(400);
+    ok(await check(q),'移行：'+label);
+    await q.goto(url+'#memo');await q.waitForTimeout(300);ok((await q.inputValue('#memo'))==='old note','移行：メモを引き継ぐ（'+label+'）');await q.close()}
+  // (1) 並行して複数の実験
+  {const q=await rawPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    await q.addInitScript(seed,SEEDED);await q.clock.install({time:new Date('2026-12-21T09:00:00')});
+    await q.goto(url+'#run');await q.waitForTimeout(2400);
+    ok((await q.$$eval('#exps .ex',x=>x.length))===1,'並行：実験の切り替えバー');
+    await q.click('#steps button[data-i="0"]');await q.click('#go'); // Exp 1: 10 min
+    await q.click('#exAdd');ok(await q.isVisible('#exSheet')&&(await q.inputValue('#exName'))==='Exp 2','並行：+ NEW で名前のシート');
+    await q.fill('#exName','B batch');await q.keyboard.press('Enter');await q.waitForTimeout(300);
+ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')).includes('B batch のルートはまだありません'),'並行：新しい実験は空のルートで ROUTE へ');
+    await q.click('#modeTxt');await q.fill('#routeText','Route B\n  Stir | 5\n  Filter | 3');await q.click('#routeApply');
+    await q.goto(url+'#run');await q.waitForTimeout(300);await q.click('#go'); // B: 5 min
+    await q.clock.fastForward('01:00');await q.waitForTimeout(400);
+    const chips=await q.$$eval('#exps .ex',x=>x.map(e=>[e.querySelector('b').textContent,e.className,e.querySelector('.ext').textContent]));
+    ok(chips.length===2&&chips.every(c=>c[1].includes('run')),'並行：2つの実験のタイマーが同時に動く '+JSON.stringify(chips));
+    await q.click('#exps .ex:has-text("Exp 1")');await q.waitForTimeout(200);
+    ok((await q.textContent('#stepName')).startsWith('Dry flask')&&/^0?8:5\d$/.test(await q.textContent('#time')),'並行：切り替えると Exp 1 の残り時間 '+await q.textContent('#time'));
+    await q.goto(url+'#memo');await q.waitForTimeout(300);await q.fill('#memo','note for Exp 1');await q.dispatchEvent('#memo','input');
+    await q.clock.fastForward('04:30');await q.waitForTimeout(600); // B（表示していない）が時間切れ
+    ok((await q.textContent('#toast')).includes('B batch · TIME UP → Filter'),'並行：表示していない実験の時間切れを知らせる');
+    ok((await q.$eval('#exps .ex:has-text("B batch")',e=>e.className)).includes('up'),'並行：時間切れの実験の印');
+    await q.click('#exps .ex:has-text("B batch")');await q.waitForTimeout(200);
+    ok((await q.inputValue('#memo'))==='','並行：メモは実験ごと');
+    await q.goto(url+'#run');await q.waitForTimeout(300);await q.click('#done');
+    ok((await q.textContent('#stepName'))==='Filter','並行：B を次の工程へ');
+    await q.goto(url+'#memo');await q.waitForTimeout(300);ok((await q.inputValue('#memo')).includes('Stir (5 min) - done'),'並行：完了の記録は B のメモへ');
+    await q.click('#exps .ex:has-text("Exp 1")');ok((await q.inputValue('#memo'))==='note for Exp 1','並行：Exp 1 のメモはそのまま');
+    await q.goto(url);await q.waitForTimeout(500);
+    {const k=await q.$$eval('#nows .now',x=>x.length);ok(k===2,'並行：メニューに実験ごとの状況 '+k+' '+(await q.evaluate(()=>location.hash+'/'+document.querySelector('.screen:not([hidden])')?.dataset.screen)))}
+    await q.reload();await q.waitForTimeout(2600);
+    ok((await q.$$eval('#nows .now',x=>x.length))===2&&(await q.textContent('#nows')).includes('RUNNING'),'並行：再読込後も2つの実験と計測が残る');
+    // 複製・削除
+    await q.goto(url+'#run');await q.waitForTimeout(300);await q.click('#exps .ex-more');await q.click('[data-xs="dup"]');await q.keyboard.press('Enter');
+    ok((await q.$$eval('#exps .ex',x=>x.length))===3&&(await q.$$eval('#steps button',x=>x.length))===16&&(await q.$$eval('#steps button.done',x=>x.length))===0,'並行：DUPLICATE でルートだけ複製');
+    await q.click('#exps .ex-more');await q.click('[data-xs="del"]');ok((await q.$$eval('#exps .ex',x=>x.length))===3,'並行：削除は二度押し');
+    await q.click('[data-xs="del"]');ok((await q.$$eval('#exps .ex',x=>x.length))===2,'並行：削除');
+    await q.setViewportSize({width:360,height:800});await q.waitForTimeout(200);ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=360,'並行：360px 横にはみ出さない');
+    ok(!errs.length,'並行：スクリプトエラーなし '+errs.join(' '));await q.close()}
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);
@@ -84,11 +173,11 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
     // 段階をまたいで移動：Workup の先頭工程を ↑ で Reaction の末尾へ
     const first=await q.locator(`#ve .g[data-p="${wk}"]>.gk>.st`).first().getAttribute('data-p');
     await q.click(`#ve [data-op="up"][data-p="${first}"]`);
-    const draft=await q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).draft);
+    const draft=await q.evaluate(()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1'))));
     ok(/Check by TLC[^\n]*\n\s+Quench with sat\. NH4Cl \| 2\n\s+Workup/.test(draft),'ROUTE ↑で隣の工程群（Reaction）の末尾へ移る');
     // UNDO で戻る
     await q.click('#undo');
-    const d2=await q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).draft);
+    const d2=await q.evaluate(()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1'))));
     ok(/Workup\n\s+Quench with sat\. NH4Cl/.test(d2),'ROUTE UNDO で移動を取り消す');
     // 削除 → UNDO
     const n0=await q.$$eval('#ve .st',x=>x.length);
@@ -120,7 +209,7 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   {const q=await b.newPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]');
     await q.goto(url+'#route');await q.waitForTimeout(600);
-    const msg=()=>q.textContent('#routeMsg'),draft=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).draft);
+    const msg=()=>q.textContent('#routeMsg'),draft=()=>q.evaluate(()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1'))));
     ok(await q.isVisible('#cv')&&(await q.$$eval('#cv [data-card]',x=>x.length))===16,'CARDS 既定の表示で16枚のカード');
     ok((await q.$$eval('#cv .sg',x=>x.length))===2&&(await q.$$eval('#cv .sg:first-of-type .col',x=>x.length))===3,'CARDS 段階ごとに Phase の列');
     ok((await q.textContent('#cv [data-card].now .t'))==='Stir at 0 ℃','CARDS 進行中のカードに NOW');
@@ -196,7 +285,7 @@ let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++};
   ok((await p.inputValue('#memo'))==='Solid Washed with cold Et2O twice.','定型文：選択範囲を登録し略語で展開');
   await p.click('#phDone');
   const n=await p.$$eval('#phr button',x=>x.length);
-  await p.reload();await p.waitForTimeout(2200);
+  await p.reload();await p.waitForTimeout(2200);await p.waitForFunction(n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
   {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
   await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
   ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
