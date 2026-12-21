@@ -30,14 +30,15 @@ const SAMPLE=`Route A: Boc-amino alcohol
     Purification
       Flash column (hexane/EtOAc) | 45`;
 const KEY='amadeus-synthesis-v1';
-// 初期データはタブで一度だけ入れる（ページ生成直後の localStorage は空に見えることがあり、再読込のたびに上書きしてしまうため）
-const seed=st=>{if(location.protocol==='about:'||window.name==='as-seeded')return;window.name='as-seeded';if(!localStorage.getItem('amadeus-synthesis-v1'))localStorage.setItem('amadeus-synthesis-v1',JSON.stringify(st))};
+// 初期データは一度ページを開いて書き込み、いったん離れてから試験を始める
+// （addInitScript で入れると、ページ生成直後の localStorage が空に見えることがあり、読み直しのたびに保存を上書きしてしまう）
+const seedPg=async(pg,st)=>{await pg.goto(url+'#seed');await pg.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,typeof st==='string'?st:JSON.stringify(st)]);await pg.goto('about:blank')};
 const SEEDED={v:2,exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:''}],active:'e1'};
 const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')));
 (async()=>{
   const b=await chromium.launch();
   const rawCtx=b.newContext.bind(b),rawPage=async o=>(await rawCtx(o)).newPage();
-  b.newContext=async o=>{const c=await rawCtx(o);await c.addInitScript(seed,SEEDED);return c};
+  b.newContext=async o=>{const c=await rawCtx(o),np=c.newPage.bind(c);c.newPage=async()=>{const pg=await np();await seedPg(pg,SEEDED);return pg};return c};
   b.newPage=async o=>(await b.newContext(o)).newPage();
   for(const width of [1100,360]){
     const p=await b.newPage({viewport:{width,height:900}});
@@ -90,13 +91,13 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   for(const [label,st,check] of [
     ['手つかずの見本ルートは空にする',{route:SAMPLE,cur:0,doneIx:[],memo:'old note'},async q=>(await q.$$eval('#steps button',x=>x.length))===0&&(await q.textContent('#crumb')).includes('まだ工程がありません')],
     ['自分のルートと進行状況は引き継ぐ',{route:'R\n  A | 5\n  B | 3\n  C | 1',cur:1,doneIx:[0],memo:'old note'},async q=>(await q.textContent('#stepName'))==='B'&&(await q.$$eval('#steps button.done',x=>x.length))===1]]){
-    const q=await rawPage({viewport:{width:1100,height:900}});await q.addInitScript(([k,v])=>{if(location.protocol==='about:'||window.name==='as-seeded')return;window.name='as-seeded';if(!localStorage.getItem(k))localStorage.setItem(k,v)},[KEY,JSON.stringify(st)]);
+    const q=await rawPage({viewport:{width:1100,height:900}});await seedPg(q,st);
     await q.goto(url+'#run');await q.waitForTimeout(400);
     ok(await check(q),'移行：'+label);
     await q.goto(url+'#memo');await q.waitForTimeout(300);ok((await q.inputValue('#memo'))==='old note','移行：メモを引き継ぐ（'+label+'）');await q.close()}
   // (1) 並行して複数の実験
   {const q=await rawPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
-    await q.addInitScript(seed,SEEDED);await q.clock.install({time:new Date('2026-12-21T09:00:00')});
+    await seedPg(q,SEEDED);await q.clock.install({time:new Date('2026-12-21T09:00:00')});
     await q.goto(url+'#run');await q.waitForTimeout(2400);
     ok((await q.$$eval('#exps .ex',x=>x.length))===1,'並行：実験の切り替えバー');
     await q.click('#steps button[data-i="0"]');await q.click('#go'); // Exp 1: 10 min
@@ -134,7 +135,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   // BOARD：実験を並べて一覧
   {const q=await rawPage({viewport:{width:1440,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     const RB='Route B\n  Stir | 5\n  Filter | 3\n  Dry | 10';
-    await q.addInitScript(seed,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'note 1'},
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'note 1'},
       {id:'e2',name:'B batch',route:RB,draft:RB,cur:0,doneIx:[],remain:null,endAt:null,memo:''},{id:'e3',name:'Empty',route:'',draft:'',cur:0,doneIx:[],remain:null,endAt:null,memo:''}]});
     await q.clock.install({time:new Date('2026-12-21T09:00:00')});
     await q.goto(url);await q.waitForTimeout(2600);
@@ -160,6 +161,37 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     for(const w of [390,360]){await q.setViewportSize({width:w,height:800});await q.waitForTimeout(200);
       ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w&&await q.$$eval('#board .bx',x=>{const r=x.map(e=>e.getBoundingClientRect());return r[1].top>=r[0].bottom-1}),`BOARD：${w}px 縦に並び横にはみ出さない`)}
     ok(!errs.length,'BOARD：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  // 上のタブ・RUN から工程追加・ROUTE の記号
+  for(const w of [1280,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    const RB='Route B\n  Stage 1\n    Reaction\n      Cool to 0 ℃ | 10\n      Stir | 5\n    Workup\n      Filter | 3';
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RB,draft:RB,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
+    await q.goto(url+'#run');await q.waitForTimeout(2500);
+    for(const t of ['board','route','memo','run']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);
+      ok((await q.evaluate(()=>location.hash))==='#'+t&&(await q.getAttribute(`#tabs [data-tab="${t}"]`,'aria-current'))==='page',`タブ ${w}px：${t.toUpperCase()} へ直接移る`)}
+    ok(await q.isVisible('#tabs')&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`タブ ${w}px：常に見えて横にはみ出さない`);
+    if(w>1000){await q.keyboard.press('Alt+3');await q.waitForTimeout(150);ok((await q.evaluate(()=>location.hash))==='#route','タブ：Alt+3 で ROUTE');await q.keyboard.press('Alt+2');await q.waitForTimeout(150)}
+    await q.click('#runAdd');ok(await q.isVisible('#addSheet')&&(await q.textContent('#adInfo')).includes('Stir'),`工程追加 ${w}px：RUN の + STEP でシート`);
+    await q.keyboard.type('Stir at rt');ok((await q.inputValue('#adD'))==='1h','工程追加：候補を選ぶと時間も入る');
+    await q.fill('#adT','Check by TLC');await q.click('#adChips [data-q="600"]');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
+    const rt=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0]);
+    {const e=await rt();ok(e.route.includes('      Stir | 5\n      Check by TLC | 10\n    Workup')&&e.draft===e.route,'工程追加：今の工程の次（同じ Phase）に入る')
+     ok(e.cur===1&&e.doneIx.join()==='0'&&(await q.textContent('#stepName'))==='Stir'&&(await q.textContent('#nextName'))==='Check by TLC','工程追加：進行中の工程と完了はそのまま、NEXT に出る')}
+    await q.click('#runAdd');await q.click('#adWhere [data-w="end"]');await q.fill('#adT','Dry');await q.fill('#adD','1h');await q.press('#adD','Enter');await q.waitForTimeout(200);
+    {const e=await rt();ok(e.route.endsWith('      Filter | 3\n      Dry | 1h')&&(await q.$$eval('#steps button',x=>x.length))===5,'工程追加：ルートの最後にも入れられる（Enter で追加）')}
+    await q.click('#runAdd');await q.keyboard.type('Heat to 80;c');ok((await q.inputValue('#adT'))==='Heat to 80 ℃','工程追加：;c で ℃');await q.keyboard.press('Escape');ok(await q.isHidden('#addSheet'),'工程追加：Esc で閉じる');
+    // ROUTE の記号
+    await q.click('#tabs [data-tab="route"]');await q.waitForTimeout(300);await q.click('#modeTxt');await q.click('#routeText');await q.keyboard.press('Control+End');
+    await q.keyboard.type('\n      Warm 0;c -> rt;u | 30');
+    ok((await q.inputValue('#routeText')).endsWith('      Warm 0 ℃ → rt↑ | 30'),'ROUTE TEXT：;c ->  ;u を置き換え');
+    await q.click('#modeVis');{const ti=(await q.$$('#ve input.ti')).pop();await ti.click();await ti.press('End');await q.keyboard.type(';d;x');ok((await ti.inputValue()).endsWith('rt↑↓×'),'ROUTE LIST：工程名でも置き換え')}
+    await q.click('#modeCard');await q.waitForTimeout(300);await q.click('#cv [data-card]');await q.click('#shT');await q.keyboard.press('End');await q.keyboard.type(' at -78;c');
+    ok((await q.inputValue('#shT'))==='Cool to 0 ℃ at -78 ℃','ROUTE CARDS：編集シートでも置き換え');await q.keyboard.press('Escape');
+    {const nm=await q.$('#cv .sg-h input.nm');await nm.click();await nm.press('End');await q.keyboard.type(' 0;c');ok((await nm.inputValue()).endsWith('0 ℃'),'ROUTE CARDS：段階名でも置き換え')}
+    ok(!errs.length,`タブ・工程追加 ${w}px：スクリプトエラーなし `+errs.join(' '));await q.close()}
+  // 空のルートでも RUN から追加
+  {const q=await rawPage({viewport:{width:1100,height:860}});await q.goto(url+'#run');await q.waitForTimeout(2500);
+    await q.click('#runAdd');ok(await q.isHidden('#adWhere'),'工程追加：空のルートでは場所の選択なし');await q.fill('#adT','Dry flask under N2');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
+    ok((await q.textContent('#stepName'))==='Dry flask under N2'&&(await q.textContent('#time'))==='10:00','工程追加：空のルートなら実験名のルートを作り最初の工程に');await q.close()}
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);

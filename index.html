@@ -42,6 +42,11 @@ h2{font-size:13px;font-weight:600;letter-spacing:.25em;color:var(--muted);margin
 .brand i{font-style:normal;color:var(--hi)}
 .status{flex:1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status.warn{color:var(--hi)}
+.tabs{display:flex;gap:4px;flex:none}
+.tabs a{font-size:11px;letter-spacing:.18em;color:var(--muted);text-decoration:none;padding:0 10px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;transition:color .2s,border-color .2s,background .2s}
+.tabs a:hover{color:var(--fg);border-color:var(--line)}
+.tabs a[aria-current=page]{color:var(--fg);border-color:var(--accent);background:var(--soft)}
+@media (max-width:899px){.bar{flex-wrap:wrap;row-gap:8px}.tabs{order:9;flex:1 1 100%}.tabs a{flex:1;min-height:36px;letter-spacing:.12em}}
 .clock{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--fg);white-space:nowrap}
 .card .big{font-size:30px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.05em;line-height:1.2}
 .gear{font-size:11px;letter-spacing:.15em;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:32px;display:inline-flex;align-items:center}
@@ -240,6 +245,11 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chips button{min-height:36px;padding:2px 12px;font-size:13px;border-radius:18px;font-variant-numeric:tabular-nums}
 .chips button[aria-pressed=true]{border-color:var(--accent);color:var(--hi)}
+h2.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.addstep{min-height:32px;padding:0 12px;font-size:12px;letter-spacing:.15em;color:var(--hi);border-color:var(--soft);font-weight:400}
+.addstep:hover{border-color:var(--accent)}
+#adWhere{margin-top:4px}#adWhere button{letter-spacing:.04em}
+.symhint code{color:var(--fg)}
 .sheet .mv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}.sheet .mv button{white-space:nowrap;font-size:14px;padding:6px 4px}
 .sheet .ft{display:flex;gap:8px;margin-top:14px}.sheet .ft .primary{flex:1}
 /* ---- ROUTE：VISUAL エディタ ---- */
@@ -406,6 +416,7 @@ button:not(.branch):active{transform:scale(.96)}
 
 <header class="bar">
  <a href="#" class="brand" aria-label="メインメニューへ">AMADEUS <i>·</i> SYN</a>
+ <nav class="tabs" id="tabs" aria-label="画面の切り替え"><a href="#board" data-tab="board" title="BOARD（Alt+1）">BOARD</a><a href="#run" data-tab="run" title="RUN（Alt+2）">RUN</a><a href="#route" data-tab="route" title="ROUTE（Alt+3）">ROUTE</a><a href="#memo" data-tab="memo" title="MEMO（Alt+4）">MEMO</a></nav>
  <span class="status" id="status" role="status" aria-live="polite"></span>
  <span class="clock" id="clock" aria-label="現在時刻">--:--:--</span>
  <a href="#config" class="gear" aria-label="設定">CONFIG</a>
@@ -472,7 +483,7 @@ button:not(.branch):active{transform:scale(.96)}
      <div class="segs" id="segs"></div>
      <div class="m" id="progText"></div>
     </div>
-    <h2>STEPS</h2>
+    <h2 class="hrow">STEPS<button id="runAdd" class="addstep" aria-label="工程を追加">+ STEP</button></h2>
     <ul class="steps" id="steps"></ul>
    </div>
   </div>
@@ -480,6 +491,7 @@ button:not(.branch):active{transform:scale(.96)}
 
  <section class="screen" data-screen="route" hidden>
   <h1>ROUTE</h1>
+  <p class="muted small symhint" id="symHint">記号は MEMO と同じく打つだけで変わる：<code>-&gt;</code> → ・ <code>&lt;-</code> ← ・ <code>;c</code> ℃（<code>25;c</code> → 25 ℃）・ <code>;u</code> ↑ ・ <code>;d</code> ↓ ・ <code>;x</code> ×</p>
   <div class="seg" role="group" aria-label="編集方法"><button id="modeCard" aria-pressed="true">CARDS</button><button id="modeVis" aria-pressed="false">LIST</button><button id="modeTxt" aria-pressed="false">TEXT</button></div>
   <div id="card">
    <p class="muted small">段階ごとに Phase を横に並べ、工程をカードで置く。カードをタップして編集、<b>⋮⋮</b> をつかんでドラッグすると別の Phase へも移せる。</p>
@@ -585,6 +597,20 @@ button:not(.branch):active{transform:scale(.96)}
     <div class="ft"><button data-sh="prev" aria-label="前の Phase へ">← PHASE</button><button data-sh="next" aria-label="次の Phase へ">PHASE →</button><button data-sh="ok" class="primary">DONE</button></div>
    </div>
   </div>
+<div class="sheet" id="addSheet" hidden role="dialog" aria-modal="true" aria-labelledby="adT">
+ <div class="pn">
+  <div class="loc" id="adLoc">ADD STEP</div>
+  <label class="f" for="adT">STEP</label>
+  <input id="adT" list="stepList" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. Stir at rt（候補から選ぶと時間も入る）">
+  <label class="f" for="adD">TIME</label>
+  <input id="adD" placeholder="manual（30 / 1h30m / 90s）" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="chips" id="adChips"></div>
+  <label class="f">WHERE</label>
+  <div class="seg" role="group" aria-label="追加する場所" id="adWhere"><button data-w="next" aria-pressed="true">今の工程の次</button><button data-w="end" aria-pressed="false">ルートの最後</button></div>
+  <p class="muted small" id="adInfo"></p>
+  <div class="ft"><button data-ad="cancel">CANCEL</button><button data-ad="ok" class="primary">ADD</button></div>
+ </div>
+</div>
 <div class="sheet" id="exSheet" hidden role="dialog" aria-modal="true" aria-labelledby="exName">
  <div class="pn">
   <div class="loc" id="exLoc">EXPERIMENT</div>
@@ -672,7 +698,7 @@ function parse(text){
   for(const n of nodes){while(stack.length>1&&stack[stack.length-1].ind>=n.ind)stack.pop();stack[stack.length-1].kids.push(n);stack.push(n)}
   const steps=[],errs=[];
   (function walk(list,path){for(const n of list){if(n.bad)errs.push(`${n.line}行目：時間を読めません`);
-    if(n.dur!==null||!n.kids.length&&!n.grp)steps.push({title:n.title,sec:n.dur||0,path:path.slice()});
+    if(n.dur!==null||!n.kids.length&&!n.grp)steps.push({title:n.title,sec:n.dur||0,path:path.slice(),line:n.line});
     if(n.kids.length)walk(n.kids,path.concat(n.title))}})(root.kids,[]);
   return{tree:root.kids,steps,errs};
 }
@@ -743,6 +769,39 @@ $('board').addEventListener('click',e=>{if(e.target.closest('#bdAdd')){addExp();
   if(b.dataset.bx==='open'){switchExp(ex.id,true);return}
   withExp(ex,b.dataset.bx==='go'?toggle:complete);renderBoard();
   const nc=$('board').querySelector(`.bx[data-ex="${ex.id}"]`);pulse(nc,b.dataset.bx==='done'?'glowing':'nudge',900);nc?.querySelector(`[data-bx="${b.dataset.bx}"]`)?.focus({preventScroll:true})});
+/* ---------- RUN から工程を追加 ---------- */
+let adWhere='next';
+function stepLine(t,d,ind){return ind+(clean(t)||'New step')+(d?' | '+durText(d):'')}
+function insertStep(src,t,d,where,cur){const p=parse(src),st=p.steps;
+  if(!st.length){const base=(E.name||'Route A').replace(/:$/,'');return{text:(src.trim()?src.replace(/\s+$/,'')+'\n':'')+`${base}\n  Stage 1\n    Reaction\n${stepLine(t,d,'      ')}`,idx:0}}
+  const ref=where==='end'?st[st.length-1]:st[Math.min(cur,st.length-1)],lines=src.split('\n');
+  const ind=lines[ref.line-1].match(/^\s*/)[0].replace(/\t/g,'  ');let at=ref.line;
+  while(at<lines.length&&(!lines[at].trim()||lines[at].replace(/\t/g,'  ').match(/^ */)[0].length>ind.length))at++;
+  while(at>ref.line&&!lines[at-1].trim())at--;
+  lines.splice(at,0,stepLine(t,d,ind));return{text:lines.join('\n'),idx:where==='end'?st.length:Math.min(cur,st.length-1)+1}}
+function drawAdChips(d){$('adChips').innerHTML=QUICK.map(x=>`<button data-q="${x}" aria-pressed="${(d||0)===x}">${x?fmtD(x):'manual'}</button>`).join('')}
+function setAdWhere(w){adWhere=w;for(const b of $('adWhere').children)b.setAttribute('aria-pressed',b.dataset.w===w);
+  const st=R.steps[E.cur];$('adInfo').textContent=!R.steps.length?`${E.name} のルートを作って最初の工程にします。`:w==='next'?`「${st.title}」の次に入ります（同じ Phase）。`:`「${R.steps[R.steps.length-1].title}」の後に入ります。`}
+function openAdd(){const seen=new Set(COMMON.map(c=>c[0]));$('stepList').innerHTML=COMMON.map(c=>`<option value="${esc(c[0])}">`).join('')+R.steps.filter(s=>!seen.has(s.title)&&seen.add(s.title)).map(s=>`<option value="${esc(s.title)}">`).join('');
+  $('adLoc').innerHTML=`ADD STEP · <b>${esc(E.name)}</b>`;$('adT').value='';$('adD').value='';drawAdChips(0);setAdWhere(R.steps.length?'next':'end');
+  $('adWhere').hidden=!R.steps.length;$('addSheet').hidden=false;$('adT').focus()}
+function closeAdd(){$('addSheet').hidden=true;$('runAdd').focus({preventScroll:true})}
+function commitAdd(){const t=clean($('adT').value);if(!t){$('adT').focus();toast('工程名を入れてください');return}
+  const d=parseDur($('adD').value||'');if(isNaN(d)){$('adD').focus();toast('時間を読めません（30 / 1h30m / 90s）');return}
+  const same=E.draft===E.route,r=insertStep(E.route,t,d||0,adWhere,E.cur);
+  E.route=r.text;if(same)E.draft=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);
+  if(R.steps.length&&r.idx<=E.cur)E.cur++;
+  R=P(E);if(!R.steps[E.cur]){E.cur=0}if(R.steps.length===1){E.remain=R.steps[0].sec;E.endAt=null;E.fired=false}
+  save();$('addSheet').hidden=true;renderRun();
+  const b=$('steps').querySelector(`button[data-i="${r.idx}"]`);if(b){pulse(b,'glowing',1400);b.scrollIntoView({block:'nearest'})}
+  toast(`+ ${t}${d?' ('+fmtD(d)+')':''} を追加`+(same?'':' · ROUTE の未適用の編集はそのまま'))}
+$('runAdd').onclick=openAdd;
+$('adT').addEventListener('input',()=>{const c=COMMON.find(x=>x[0]===$('adT').value);if(c){$('adD').value=durText(c[1]);drawAdChips(c[1])}});
+$('adD').addEventListener('input',()=>{const d=parseDur($('adD').value||'');drawAdChips(isNaN(d)?-1:d)});
+$('adChips').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;$('adD').value=durText(+b.dataset.q);drawAdChips(+b.dataset.q)};
+$('adWhere').onclick=e=>{const b=e.target.closest('[data-w]');if(b)setAdWhere(b.dataset.w)};
+$('addSheet').addEventListener('click',e=>{if(e.target===$('addSheet')){closeAdd();return}const b=e.target.closest('[data-ad]');if(!b)return;b.dataset.ad==='ok'?commitAdd():closeAdd()});
+$('addSheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeAdd()}else if(e.key==='Enter'&&e.target.matches('input')&&!e.isComposing){e.preventDefault();if(e.target.id==='adT'&&$('adT').value&&!$('adD').value&&!COMMON.some(x=>x[0]===$('adT').value)){$('adD').focus();return}commitAdd()}});
 function nextName(){let n=S.exps.length+1;while(S.exps.some(x=>x.name==='Exp '+n))n++;return'Exp '+n}
 function addExp(from){const e=blankExp(from?from.name+' (2)':nextName());if(from){e.route=from.route;e.draft=from.route}
   S.exps.push(e);save();switchExp(e.id,true);openExSheet(true);if(!from&&location.hash!=='#route')location.hash='route'}
@@ -1117,11 +1176,15 @@ function insert(s){const ta=$('memo'),a=ta.selectionStart,b=ta.selectionEnd,v=ta
   if(s==='→'||s==='←'){if(a&&!/\s$/.test(v.slice(0,a)))pre=' ';s=s+(/^\s/.test(v.slice(b))?'':' ')}
   ta.setRangeText(pre+s,a,b,'end');ta.focus();E.memo=ta.value;save();memoStat()}
 const REP=[[/->$/,' → '],[/<-$/,' ← '],[/;u$/,'↑'],[/;d$/,'↓'],[/;x$/,'×'],[/(\d);c$/,'$1 ℃'],[/;c$/,'℃'],[/;t$/,()=>`[${hhmm()}] `]];
-function autoRep(e){if(e.inputType==='insertText'&&e.data===' '){const ta=$('memo'),a=ta.selectionStart;
+function autoRep(e){const isMemo=e.target.id==='memo';if(isMemo&&e.inputType==='insertText'&&e.data===' '){const ta=$('memo'),a=ta.selectionStart;
   if(/\/\/[A-Za-z0-9_-]+ $/.test(ta.value.slice(0,a))){ta.setRangeText('',a-1,a,'end');if(tryExpand())return;ta.setRangeText(' ',ta.selectionStart,ta.selectionStart,'end')}}
-  if(!S.opt.auto||e.inputType!=='insertText')return;const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return;
-  const before=ta.value.slice(0,a);for(const[re,to]of REP){const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
+  if(!S.opt.auto||e.inputType!=='insertText')return;const ta=e.target,a=ta.selectionStart;if(a==null||a!==ta.selectionEnd)return;
+  const before=ta.value.slice(0,a);if(e.data===' '&&/[→←]  $/.test(before)){ta.setRangeText('',a-1,a,'end');return}
+  for(const[re,to]of REP){if(!isMemo&&to instanceof Function)continue;const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
     ta.setRangeText(rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a,'end');break}}}
+/* ROUTE・工程追加でも記号の置き換え（各欄の input 処理より先に書き換える） */
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='memo'||!t.matches?.('textarea,input:not([type]),input[type=text]'))return;
+  if(t.closest('[data-screen=route],#sheet,#addSheet')&&!t.matches('#shD,#adD'))autoRep(e)},true);
 function grow(){const ta=$('memo');if(ta.offsetParent===null)return;const y=scrollY;ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px';scrollTo(0,y)}
 addEventListener('resize',()=>grow());
 function memoStat(){grow();const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
@@ -1133,6 +1196,7 @@ const SCREENS=['menu','board','run','route','memo','config'];
 function show(name){
   $('exps').hidden=!['run','route','memo'].includes(name);if(!$('exps').hidden)renderExps();
   if(!SCREENS.includes(name))name='menu';
+  for(const a of $('tabs').children){if(a.dataset.tab===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}setBarH();
   document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
   $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
   if(name==='run'){renderRun();stagger(document.querySelector('[data-screen=run]'),'.crumb,.dial,.ctl,.card,h2,.steps>li');setTimeout(()=>pulse($('dial'),'flare'),450)}
@@ -1145,6 +1209,8 @@ function show(name){
   window.scrollTo(0,0);
 }
 const route=()=>show(location.hash.slice(1)||'menu');
+document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const to={Digit0:'',Digit1:'board',Digit2:'run',Digit3:'route',Digit4:'memo'}[e.code];
+  if(to===undefined)return;e.preventDefault();if(document.querySelector('.sheet:not([hidden])'))return;location.hash=to});
 addEventListener('hashchange',route);
 let busy=false;
 $('branches').addEventListener('click',e=>{const b=e.target.closest('.branch');if(!b||busy)return;busy=true;
