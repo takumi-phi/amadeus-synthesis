@@ -503,7 +503,15 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     if(process.env.SHOT){await q.waitForTimeout(2700);await q.screenshot({path:process.env.SHOT+`/as-flow-${w}.png`})}
     await q.locator('.fn',{hasText:'Add NaBH4'}).click();if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-flow-sheet-${w}.png`});await q.click('#flRun');let e=await ex();
     ok(e.route.split('\n').slice(3).map(x=>x.trim()).join('/')==='Dissolve SM in EtOH | 10/Add NaBH4 at 0 ℃ | 15/Stir at rt | 30/Cool | 5'&&e.draft===e.route&&e.cur===0&&e.remain===300&&e.doneIx.join()==='3',T+'決まった枝が今の工程の次に順に入り、進み具合はそのまま '+JSON.stringify([e.cur,e.remain,e.doneIx]));
-    ok((await q.$$eval('.fn.in',x=>x.length))===2,T+'RUN に入れた印');
+    ok((await q.$$eval('.fn.in',x=>x.length))===3&&(await q.textContent('.fn.is-cur')).includes('Dissolve')&&!(await q.$('.fn.go')),T+'RUN に入れた印と NOW。まだ進んだ色は付かない');
+    const go=()=>q.evaluate(()=>[[...document.querySelectorAll('.fn.go')].map(e=>e.querySelector('b').textContent).join('/'),document.querySelectorAll('#fc>svg>path.go').length,[...document.querySelectorAll('.fl.go')].map(e=>e.textContent).join()]);
+    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('#done');await q.click('#done');await q.click('#flLink');await q.waitForTimeout(300);let g=await go();
+    ok(g[0]==='Dissolve SM in EtOH/Add NaBH4 at 0 ℃'&&g[1]===1&&g[2]==='溶けたら'&&(await q.textContent('.fn.is-cur')).includes('Stir at rt'),T+'RUN で完了すると進んだ工程・矢印・条件に色 '+JSON.stringify(g));
+    ok(await q.$$eval('.fn',x=>x.every(e=>{const c=getComputedStyle(e);return Math.abs(e.offsetTop-parseFloat(e.style.top))<1&&c.margin==='0px'&&c.display==='block'})),T+'色や NOW が付いても位置がズレない');
+    if(process.env.SHOT){await q.waitForTimeout(2700);await q.screenshot({path:process.env.SHOT+`/as-walk-${w}.png`})}
+    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('.ck[data-c="1"]');await q.click('#flLink');await q.waitForTimeout(300);g=await go();ok(g[0]==='Dissolve SM in EtOH'&&!g[1],T+'完了を取り消すと色も外れる '+JSON.stringify(g));
+    await q.locator('.jump').click();await q.click('#flGo');await q.click('[data-fl=ok]');g=await go();ok(g[1]===2&&g[2].includes('溶けなかったら')&&g[2].includes('溶けるまで'),T+'手動で付けると、そこまでの道にも色 '+JSON.stringify(g));
+    await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('#flGo');await q.click('[data-fl=ok]');await q.reload();await q.waitForTimeout(2300);g=await go();ok(g[0]==='Dissolve SM in EtOH'&&!g[1],T+'手動で外すと、その先も外れて再読込後もそのまま '+JSON.stringify(g));
     await q.locator('.fn:not(.jump)',{hasText:'Dissolve'}).click();await q.click('[data-fl=del]');ok(await q.isVisible('#flSheet'),T+'枝のある操作の削除は二度押し');await q.click('[data-fl=del]');ok(!(await ex()).flow.length,T+'枝ごと削除');
     await q.click('#flUndo');ok((await ex()).flow[0].k.length===2,T+'UNDO で戻る');
     await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('[data-fl=ins]');await q.fill('#flT','Add EtOH');await q.click('[data-fl=ok]');f=(await ex()).flow[0].k[1];ok(f.t==='Add EtOH'&&f.c==='溶けなかったら'&&f.k[0].t==='Warm to 40 ℃'&&!f.k[0].c,T+'前に挿入しても条件は矢印に残る');
