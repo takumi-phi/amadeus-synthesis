@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -166,7 +167,7 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .mini-t{display:none}
 .xnote{display:flex;align-items:flex-start;gap:10px;margin:-6px 0 16px}
 .xnote label{flex:none;font-size:10px;letter-spacing:.2em;color:var(--hi);min-height:0;padding-top:11px;display:block}
-#expNote{flex:1;min-width:0;min-height:38px;max-height:132px;resize:none;overflow:auto;font-size:14px;line-height:1.5;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#expNote{flex:1;min-width:0;min-height:38px;max-height:132px;resize:none;overflow:auto;font-size:16px;line-height:1.5;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 #expNote:focus{border-color:var(--accent);outline:none}
 .xnote[hidden]{display:none}
 .bx-note{font-size:12px;line-height:1.5;color:var(--fg);opacity:.85;border-left:2px solid var(--accent);padding-left:8px;overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -240,7 +241,7 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
 .col{scroll-snap-align:start;display:flex;flex-direction:column;min-width:0;border-radius:6px;background:#060608;border:1px solid #16161b}
 .col-h{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 10px;border-bottom:1px solid #16161b}
-.col-h input.nm{flex:1;font-size:14px;padding:4px 6px;min-width:60px}
+.col-h input.nm{flex:1;font-size:16px;padding:4px 6px;min-width:60px}
 .col-h .ops{padding:4px 0 2px}
 .col-h .tot{font-size:11px}
 .col-b{display:flex;flex-direction:column;gap:8px;padding:8px;min-height:84px;flex:1}
@@ -292,7 +293,7 @@ h2.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .g>.vnw{margin-left:70px}
 @media (max-width:520px){.vnw,.g>.vnw{margin-left:0}}
 .nlab{flex:none;font-size:10px;letter-spacing:.2em;color:#e9b44c;padding-top:9px;white-space:nowrap}
-textarea.gn,textarea.vn,#shN,#adN{flex:1;min-height:36px;resize:vertical;font-size:14px;line-height:1.5;padding:6px 10px;border-color:#3a3220;background:#0e0c08;overflow:hidden}
+textarea.gn,textarea.vn,#shN,#adN{flex:1;min-height:36px;resize:vertical;font-size:16px;line-height:1.5;padding:6px 10px;border-color:#3a3220;background:#0e0c08;overflow:hidden}
 #shN,#adN{width:100%;box-sizing:border-box}
 textarea.gn:focus,textarea.vn:focus,#shN:focus,#adN:focus{border-color:#e9b44c;outline:none}
 .tree .tn{display:block;font-size:12px;color:#e9b44c;margin-left:4px}
@@ -378,8 +379,8 @@ code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padd
 .phead button{min-height:36px;padding:2px 12px;font-size:13px;letter-spacing:.15em}
 .ped{list-style:none;margin:0 0 10px;padding:0}
 .ped li{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:6px;align-items:start;border-top:1px solid var(--line);padding:8px 0}
-.ped input{font:14px ui-monospace,Menlo,monospace;padding:8px}
-.ped textarea{font:14px/1.5 ui-monospace,Menlo,monospace;min-height:44px;padding:8px}
+.ped input{font:16px ui-monospace,Menlo,monospace;padding:8px}
+.ped textarea{font:16px/1.5 ui-monospace,Menlo,monospace;min-height:44px;padding:8px}
 .ped .b{display:flex;gap:4px}
 .ped .b button{min-width:40px;padding:4px 8px}
 @media (max-width:520px){.ped li{grid-template-columns:minmax(0,1fr) auto}.ped textarea{grid-column:1/-1;grid-row:2}}

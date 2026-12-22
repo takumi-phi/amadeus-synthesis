@@ -458,6 +458,11 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.reload();await q.waitForTimeout(2300);ok((await q.inputValue('#expNote'))===v,`実験メモ ${w}px：再読込後も残る`);
     await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(300);ok((await q.textContent('#board .bx-note')).startsWith('SM 1.2 g')&&await q.isHidden('#xNote'),`実験メモ ${w}px：BOARD のカードに出る`);
     ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`実験メモ ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  // 通信の遮断と入力欄の大きさ
+  job(async()=>{const q=await b.newPage({viewport:{width:390,height:844}});let out=0;await q.route('https://example.com/**',r=>{out++;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'x'})});await q.goto(url);await q.waitForTimeout(2300);
+    const blocked=await q.evaluate(()=>fetch('https://example.com/x').then(()=>false,()=>true));ok(blocked&&!out,'CSP：外部への通信はブラウザが止める');
+    const small=await q.evaluate(()=>{const bad=new Set;for(const sh of document.styleSheets)for(const r of [...sh.cssRules].flatMap(r=>r.cssRules?.length?[...r.cssRules]:[r]))if(/(^|[\s,.>])(input|textarea|select)\b|#(expNote|shN|adN)\b/.test(r.selectorText||'')&&parseFloat(r.style.fontSize)<16)bad.add(r.selectorText);return [...bad]});
+    ok(!small.length,'入力欄はすべて16px以上 '+small.join(' / '));await q.close()});
   const guard=async f=>{try{await f()}catch(e){ok(false,'試験が途中で止まった：'+e.message.split('\n')[0]+' '+(e.stack.match(/smoke\.js:\d+/)||''))}};
   await Promise.all([0,1,2].map(async()=>{while(jobs.length)await guard(jobs.shift())}));
   for(const f of solos)await guard(f);
