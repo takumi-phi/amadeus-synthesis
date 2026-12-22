@@ -447,6 +447,31 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.keyboard.press('ArrowDown');await q.keyboard.press('ArrowDown');ok((await names())==='CBDA'&&(await ex()).route.includes('    Workup\n      B | 20\n'),`入れ替え ${w}px：境目では隣の Phase へ入る`);
     ok((await ex()).cur===1&&(await q.textContent('#stepName'))==='B',`入れ替え ${w}px：つかんでも工程は切り替わらない`);
     ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`入れ替え ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  // 工程を消しても進み具合が残る・まとめて完了
+  job(async()=>{for(const w of [1366,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    const RT='Route A\n  Stage 1\n    Setup\n      Dry flask | 10\n      Cool to 0 ℃ | 10\n    Reaction\n      Add reagent | 5\n      Stir at rt | 60\n      Check by TLC\n    Workup\n      Quench | 5\n      Wash with brine | 5';
+    const ex=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0]);
+    const set=async(cur,doneIx)=>{await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RT,draft:RT,cur,doneIx,remain:null,endAt:null,memo:''}]});await q.goto(url+'#route');await q.waitForTimeout(2200)};
+    const apply=async t=>{await q.click('#modeTxt');await q.fill('#routeText',t);await q.click('#routeApply');const e=await ex(),n=t.split('\n').filter(l=>/^ {6}/.test(l)).map(l=>l.trim().split(' | ')[0]);return{cur:n[e.cur],done:e.doneIx.map(i=>n[i]).join(',')}};
+    const eq=(r,cur,done,m)=>ok(r.cur===cur&&r.done===done,`進み具合 ${w}px：${m} `+JSON.stringify(r));
+    await set(3,[0,1,2]);eq(await apply(RT.replace('      Dry flask | 10\n','')),'Stir at rt','Cool to 0 ℃,Add reagent','前の工程を消しても後ろの完了と今の工程が残る');
+    await set(1,[0,2,3]);eq(await apply(RT.replace('      Cool to 0 ℃ | 10\n','')),'Check by TLC','Dry flask,Add reagent,Stir at rt','今の工程を消したら次の未完了へ（Step 1 に戻らない）');
+    await set(3,[0,1,2]);eq(await apply(RT.replace('Setup','Preparation').replace('Dry flask','Dry the flask').replace('    Reaction','    Main reaction')),'Stir at rt','Dry the flask,Cool to 0 ℃,Add reagent','Phase 名や工程名を直しても完了が残る');
+    await set(1,[0]);eq(await apply(RT.replace('Dry flask','Weigh SM')),'Cool to 0 ℃','','別の工程に置き換えたら未完了');
+    // CARDS で削除
+    await set(3,[0,1,2]);await q.click('#modeCard');await q.click('#cv [data-card]:has-text("Dry flask")');await q.click('[data-sh="del"]');await q.click('#routeApply');{const e=await ex();ok(e.cur===2&&e.doneIx.join()==='0,1',`進み具合 ${w}px：CARDS で消しても同じ`)}
+    // RUN
+    await set(0,[1,2]);await q.click('#tabs [data-tab="run"]');await q.waitForTimeout(200);
+    ok((await q.textContent('#nextName'))==='Stir at rt',`完了 ${w}px：NEXT は次の未完了`);
+    await q.click('#done');ok((await q.textContent('#stepName'))==='Stir at rt',`完了 ${w}px：COMPLETE は完了済みを飛ばす`);
+    await q.click('#go');const end=(await ex()).endAt;await q.click('#steps .ck[data-c="0"]');await q.click('#steps .ck[data-c="5"]');
+    {const e=await ex();ok(e.doneIx.slice().sort().join()==='1,2,5'&&e.cur===3&&e.endAt===end&&(await q.getAttribute('#steps .ck[data-c="2"]','aria-checked'))==='true',`完了 ${w}px：印で1つだけ切り替えても、後ろの完了とタイマーはそのまま`)}
+    await q.click('#done');await q.click('#done');await q.click('#done');ok((await q.textContent('#stepName'))==='Dry flask'&&(await q.textContent('#toast')).includes('未完了'),`完了 ${w}px：最後まで行くと残った未完了に戻る`);
+    await q.click('#done');ok((await ex()).doneIx.length===7&&(await q.textContent('#toast')).includes('ROUTE COMPLETE'),`完了 ${w}px：全部終わると ROUTE COMPLETE`);
+    await set(0,[]);await q.click('#tabs [data-tab="run"]');await q.click('#steps button[data-i="4"]');await q.click('#runTo');
+    {const e=await ex();ok(e.doneIx.length===5&&e.cur===5&&e.memo.split('\n').length===1&&/Dry flask \(10 min\); .*Check by TLC - done$/.test(e.memo),`完了 ${w}px：ここまで完了でまとめて完了、記録は1行 `+e.memo)}
+    ok(await q.evaluate(()=>{const r=document.getElementById('runTo').getBoundingClientRect(),z=document.getElementById('runAdd').getBoundingClientRect();return r.height<44&&r.right<=z.left})&&!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`完了 ${w}px：エラーなし・はみ出しなし `+errs.join(' '));
+    if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-done-${w}.png`});await q.close()}});
   // 実験全体のメモ
   job(async()=>{for(const w of [1366,390]){const q=await b.newPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#expNote');await q.keyboard.type('SM 1.2 g, 25;c -> rt;u;d;x ;t');const v=await q.inputValue('#expNote');

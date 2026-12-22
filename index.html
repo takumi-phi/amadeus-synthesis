@@ -173,6 +173,11 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 /* RUN の工程の入れ替え */
 .sr{display:flex;align-items:stretch;position:relative}
 .sr>button{flex:1;min-width:0}
+.ck{flex:none;width:38px;display:grid;place-items:center;border-top:1px solid var(--line);cursor:pointer}
+.ck::before{content:"";width:18px;height:18px;border:1px solid #6a6a76;border-radius:4px;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;box-sizing:border-box}
+.ck:hover::before{border-color:var(--hi)}
+.ck[aria-checked=true]::before{content:"✓";background:#7d1226;border-color:#7d1226}
+.addstep.to{margin-left:auto;letter-spacing:.04em;color:var(--fg)}
 .sh{flex:none;width:40px;display:grid;place-items:center;border-top:1px solid var(--line);color:#6a6a76;font-size:14px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sh:hover,.sh:focus-visible{color:var(--fg);background:#15151a}
 .sr.lift{opacity:.4;background:var(--soft)}
@@ -448,6 +453,7 @@ button:not(.branch):active{transform:scale(.96)}
  h1{font-size:18px}
  .ctl button{white-space:nowrap;padding:8px 6px}
  .side .hrow{position:sticky;top:var(--barh,56px);z-index:3;background:var(--bg);padding:8px 0;margin-bottom:0}
+ .addstep.to{margin-left:0}
  .mini-t{display:inline;margin-left:auto;font-size:18px;font-weight:300;letter-spacing:.04em;color:var(--fg);font-variant-numeric:tabular-nums}
  .mini-t.up{color:var(--hi);font-weight:600}
 }
@@ -484,7 +490,7 @@ button:not(.branch):active{transform:scale(.96)}
 
 <main>
  <nav class="exps" id="exps" aria-label="実験の切り替え" hidden></nav>
- <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="この実験全体のメモ（;c ℃ や -&gt; → も使える）" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
+ <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="この実験全体のメモ（;c → ℃ などの記号も使える）" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
  <section class="screen" data-screen="menu">
   <h1>SYNTHESIS</h1>
   <p class="lead">SELECT A BRANCH</p>
@@ -552,7 +558,7 @@ button:not(.branch):active{transform:scale(.96)}
      <div class="m" id="progText"></div>
     </div>
     </div>
-    <h2 class="hrow">STEPS<span class="mini-t" id="miniTime" aria-hidden="true"></span><button id="runAdd" class="addstep" aria-label="工程を追加">+ STEP</button></h2>
+    <h2 class="hrow">STEPS<span class="mini-t" id="miniTime" aria-hidden="true"></span><button id="runTo" class="addstep to" title="最初の工程から今の工程までをまとめて完了にする">✓ ここまで完了</button><button id="runAdd" class="addstep" aria-label="工程を追加">+ STEP</button></h2>
     <ul class="steps" id="steps"></ul>
    </div>
   </div>
@@ -806,6 +812,10 @@ function renderNow(){const box=$('nows');if(!box)return;
    <span class="t">${st&&(st.sec||e.endAt)?esc(x.cls==='up'?'TIME UP':fmt(x.r??expRemain(e))):'--:--'}</span>
    <span><span class="s">${esc(e.name)} · ${st?esc(st.title):'ROUTE を組んでください'}</span><br><span class="p">${st?esc(st.path.map(short).join(' → ')):''}</span></span>
    <span class="go">${x.cls==='run'?'RUNNING':x.cls==='up'?'TIME UP':x.cls==='fin'?'DONE':'OPEN'}</span></a>`}).join('')+`<button class="add" id="nowAdd">+ NEW EXPERIMENT</button>`}
+/* 次の工程：今より後ろの未完了、なければ前に残った未完了 */
+function nextIx(e,p){const u=i=>i!==e.cur&&!e.doneIx.includes(i),k=p.steps.map((_,i)=>i).filter(u);return k.find(i=>i>e.cur)??k[0]??-1}
+const nextOf=(e,p)=>p.steps[nextIx(e,p)];
+const leftSec=(e,p,r)=>p.steps.reduce((a,s,i)=>a+(i===e.cur?Math.max(0,r):e.doneIx.includes(i)?0:s.sec),0);
 /* 実験全体のメモ */
 function fitNote(){const t=$('expNote');if($('xNote').hidden)return;t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px';setSide()}
 function renderNote(){$('expNote').value=E.note||'';fitNote()}
@@ -823,7 +833,7 @@ function switchExp(id,quiet){const e=S.exps.find(x=>x.id===id);if(!e)return;cons
 /* ---------- BOARD ---------- */
 function withExp(e,fn){const pe=E;if(e===pe){fn();return}E=e;R=P(e);try{fn()}finally{E=pe;R=P(pe);$('memo').value=E.memo}}
 function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expRemain(e):0,tot=st?.sec||0;
-  const left=p.steps.slice(e.cur).reduce((a,s,i)=>a+(i?s.sec:Math.max(0,r)),0);
+  const left=leftSec(e,p,e.doneIx.includes(e.cur)&&!e.endAt?0:r);
   const badge=!n?'NO ROUTE':x.cls==='fin'?'DONE':x.cls==='up'?'TIME UP':x.cls==='run'?'RUNNING':st&&!tot?'MANUAL':'PAUSED';
   const time=!st?'--:--':x.cls==='fin'?'DONE':x.cls==='up'?'+'+fmt(r):(tot||e.endAt)?fmt(r):'--:--';
   const off=x.cls==='fin'?0:tot?Math.round(1000*(1-Math.max(0,r)/tot)):1000;
@@ -834,7 +844,7 @@ const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e=
 function renderBoard(){const box=$('board');if(!box)return;
   const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
   $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
-  box.innerHTML=S.exps.map((e,i)=>{const d=all[i],nx=d.p.steps[e.cur+1];
+  box.innerHTML=S.exps.map((e,i)=>{const d=all[i],nx=nextOf(e,d.p);
     return`<article class="bx${d.x.cls?' s-'+d.x.cls:''}${e===E?' s-on':''}" data-ex="${e.id}" data-k="${esc(bxKey(e,d))}" aria-label="${esc(e.name)}">
     <header><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="badge">${d.badge}</span></header>
     ${e.note?.trim()?`<div class="bx-note" title="${esc(e.note)}">${esc(e.note.trim())}</div>`:''}
@@ -913,7 +923,7 @@ $('exps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 document.addEventListener('click',e=>{const a=e.target.closest('#nows [data-ex]');if(a)switchExp(a.dataset.ex,true);if(e.target.closest('#nowAdd'))addExp()});
 /* 表示していない実験も時間切れを知らせる */
 function watchAll(){for(const e of S.exps){if(e===E||!e.endAt||e.fired)continue;if(Date.now()>=e.endAt){e.fired=true;save();const p=P(e);
-  beep();try{navigator.vibrate?.([200,100,200])}catch(_){}toast(`${e.name} · TIME UP → ${p.steps[e.cur+1]?.title||'route end'}`);
+  beep();try{navigator.vibrate?.([200,100,200])}catch(_){}toast(`${e.name} · TIME UP → ${nextOf(e,p)?.title||'route end'}`);
   renderExps();pulse($('exps').querySelector(`[data-ex="${e.id}"]`),'nudge')}}}
 
 /* ---------- timer ---------- */
@@ -939,12 +949,18 @@ function toggle(){
   save();renderRun();
 }
 function adjust(d){if(E.endAt)E.endAt+=d*1000;else E.remain=remain()+d;if(remain()>0)E.fired=false;save();tick()}
-function complete(){
-  const st=step();if(!st)return;
-  if(!E.doneIx.includes(E.cur))E.doneIx.push(E.cur);
-  if(S.opt.log){const line=`[${hhmm()}] ${st.title}${st.sec?` (${fmtD(st.sec)})`:''} - done`;E.memo=(E.memo&&!E.memo.endsWith('\n')?E.memo+'\n':E.memo)+line;$('memo').value=E.memo}
-  if(E.cur<R.steps.length-1)setStep(E.cur+1);else{E.endAt=null;E.remain=0;save();renderRun();toast('ROUTE COMPLETE')}
-}
+function logDone(ix){if(!S.opt.log||!ix.length)return;const line=`[${hhmm()}] ${ix.map(i=>R.steps[i].title+(R.steps[i].sec?` (${fmtD(R.steps[i].sec)})`:'')).join('; ')} - done`;
+  E.memo=(E.memo&&!E.memo.endsWith('\n')?E.memo+'\n':E.memo)+line;$('memo').value=E.memo}
+/* まとめて完了にし、次の未完了へ進む（完了済みの工程は飛ばす） */
+function finish(ix){const add=ix.filter(i=>!E.doneIx.includes(i));E.doneIx.push(...add);logDone(add);
+  const was=E.cur,n=nextIx(E,R);if(n<0){E.endAt=null;E.remain=0;save();renderRun();toast('ROUTE COMPLETE')}
+  else{setStep(n);if(n<was)toast(`未完了の「${R.steps[n].title}」に戻りました`)}
+  return add.length}
+function complete(){if(step())finish([E.cur])}
+function finishTo(){const ix=R.steps.map((_,i)=>i).filter(i=>i<=E.cur),c=finish(ix);if(nextIx(E,R)>=0||!E.doneIx.includes(E.cur))toast(`${c} 工程をまとめて完了にしました`)}
+/* 工程の左の印：1つだけ完了／未完了を切り替える。ほかの工程とタイマーには触らない */
+function toggleDone(i){if(E.doneIx.includes(i)){E.doneIx=E.doneIx.filter(x=>x!==i);save();renderRun();return}
+  if(i===E.cur){complete();return}E.doneIx.push(i);logDone([i]);save();renderRun()}
 
 /* ---------- render ---------- */
 function crumbHTML(st){
@@ -955,19 +971,20 @@ function renderRun(){
   const st=step(),n=R.steps.length;renderExps();
   $('crumb').innerHTML=crumbHTML(st);
   $('stepName').textContent=st?st.title:'';
-  const nx=R.steps[E.cur+1];
+  const nx=nextOf(E,R);
   $('nextName').textContent=nx?nx.title:'— end of route —';
   $('nextMeta').textContent=nx?(fmtD(nx.sec)+(nx.path.join('/')!==st.path.join('/')?' · '+nx.path.slice(-2).map(short).join(' → '):'')):'';
   $('nextNote').hidden=!nx?.note;$('nextNote').textContent=nx?.note?'⚠ '+nx.note.replace(/\n/g,' / '):'';
   {const own=st?.note,ctx=st?.ctx||[];$('noteCard').hidden=!own&&!ctx.length;$('nFlag').hidden=!own&&!ctx.length;
    $('noteBody').innerHTML=(own?`<div class="nv">${esc(own).replace(/\n/g,'<br>')}</div>`:'')+ctx.slice().reverse().map(c=>`<div class="nc"><span class="nl">${c.lv}${c.t?' · '+esc(short(c.t)):''}</span>${esc(c.note).replace(/\n/g,'<br>')}</div>`).join('')}
   $('segs').innerHTML=R.steps.map((_,i)=>`<i class="${i===E.cur?'c':E.doneIx.includes(i)?'d':''}"></i>`).join('');
-  const left=R.steps.slice(E.cur).reduce((a,s,i)=>a+(i?s.sec:Math.max(0,remain())),0);
+  const left=leftSec(E,R,E.doneIx.includes(E.cur)&&!E.endAt?0:remain());
   $('progText').textContent=n?`Step ${E.cur+1} / ${n} · 完了 ${E.doneIx.length} · 残り目安 ${fmtD(Math.round(left/60)*60)||'—'}`:'';
   let last='';
   $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.slice(0,-1).map(short).join(' → ');let h='';
     if(g!==last){h=`<li class="stage">${esc(g||'ROUTE')}</li>`;last=g}
-    return h+`<li class="sr"><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span></li>`}).join('');
+    return h+`<li class="sr"><span class="ck" role="checkbox" tabindex="0" data-c="${i}" aria-checked="${E.doneIx.includes(i)}" aria-label="${esc(s.title)} を完了にする" title="完了／未完了"></span><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span></li>`}).join('');
+  $('runTo').disabled=!R.steps.some((_,i)=>i<=E.cur&&!E.doneIx.includes(i));
   $('go').textContent=E.endAt?'PAUSE':'START';
   $('go').disabled=!st||!st.sec&&!E.endAt&&remain()<=0;
   $('prev').disabled=E.cur<=0;
@@ -986,7 +1003,7 @@ function tick(){
   $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':E.endAt?'REMAINING':'PAUSED';
   $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;
   const up=!!st&&tot>0&&r<=0;$('dial').classList.toggle('up',up);$('dial').classList.toggle('over',r<0);
-  if(up&&E.endAt&&!E.fired){E.fired=true;pulse($('nextName').closest('.card'),'nudge');pulse($('dial'),'flare');beep();try{navigator.vibrate?.([200,100,200])}catch(e){}toast('TIME UP → '+(R.steps[E.cur+1]?.title||'route end'))}
+  if(up&&E.endAt&&!E.fired){E.fired=true;pulse($('nextName').closest('.card'),'nudge');pulse($('dial'),'flare');beep();try{navigator.vibrate?.([200,100,200])}catch(e){}toast('TIME UP → '+(nextOf(E,R)?.title||'route end'))}
   const s=$('status');
   if(st&&E.endAt){s.textContent=(r<0?'TIME UP · ':'')+st.title+' · '+t;s.classList.toggle('warn',r<=0)}else{s.textContent=st?'PAUSED · '+st.title:'';s.classList.remove('warn')}
   document.title=st&&E.endAt?(r<=0?'⏰ TIME UP':t)+' · Amadeus Synthesis':'Amadeus Synthesis';
@@ -1218,12 +1235,24 @@ function setMode(m){if(!['card','vis','txt'].includes(m))m='card';mode=m;
   for(const[k,id]of[['card','card'],['vis','vis'],['txt','txt']]){$(id).hidden=m!==k;$('mode'+{card:'Card',vis:'Vis',txt:'Txt'}[k]).setAttribute('aria-pressed',m===k)}
   try{localStorage.setItem(KEY+'-mode',m)}catch(e){}
   if(m==='txt'){$('routeText').value=E.draft;renderTree()}else{loadModel();renderCur()}}
+/* 書き換え前の工程が、書き換え後のどれに当たるか。順番どおりの一致 → 移動 → Phase 名の変更 → 近い名前への変更 の順に探す */
+function matchSteps(a,b){const map=a.map(()=>-1),used=new Set(),key=x=>x.path.concat(x.title).join('\u0001'),ka=a.map(key),kb=b.map(key),n=a.length,m=b.length;
+  const put=(i,j)=>{map[i]=j;used.add(j)},L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=ka[i]===kb[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  for(let i=0,j=0;i<n&&j<m;)if(ka[i]===kb[j])put(i++,j++);else if(L[i+1][j]>=L[i][j+1])i++;else j++;
+  for(const f of[(i,j)=>ka[i]===kb[j],(i,j)=>a[i].title===b[j].title])for(let i=0;i<n;i++)if(map[i]<0){const j=b.findIndex((_,j)=>!used.has(j)&&f(i,j));if(j>=0)put(i,j)}
+  const gram=t=>{const x=t.toLowerCase().replace(/\s+/g,' ');return new Set([...x].slice(1).map((c,i)=>x[i]+c))};
+  const near=(x,y)=>{const p=gram(x),q=gram(y);let c=0;for(const g of p)if(q.has(g))c++;return p.size+q.size?2*c/(p.size+q.size)>=.5:false};
+  for(let i=0;i<n;i++)if(map[i]<0){const lo=Math.max(-1,...map.slice(0,i)),j=lo+1;if(j<m&&!used.has(j)&&near(a[i].title,b[j].title))put(i,j)}
+  return map}
 function applyDraft(){const p=parse(E.draft);if(!p.steps.length){toast('工程が1つもありません');return}
-  const key=x=>x.path.concat(x.title).join('\u0001'),old=R.steps,ck=old[E.cur]&&key(old[E.cur]),dk=new Set(E.doneIx.map(i=>old[i]&&key(old[i])));
-  E.route=E.draft;R=p;E.doneIx=p.steps.map((x,i)=>dk.has(key(x))?i:-1).filter(i=>i>=0);
-  const ni=p.steps.findIndex(x=>key(x)===ck);
+  const map=matchSteps(R.steps,p.steps),c=E.cur,had=R.steps.length;
+  E.route=E.draft;R=p;E.doneIx=E.doneIx.map(i=>map[i]??-1).filter(i=>i>=0).sort((x,y)=>x-y);
+  const ni=had?map[c]:-1;
   if(ni>=0){E.cur=ni;if(!E.endAt&&E.remain>p.steps[ni].sec)E.remain=p.steps[ni].sec;save();toast('ROUTE APPLIED · 進行中の工程はそのまま')}
-  else{setStep(0);toast('ROUTE APPLIED · Step 1 から')}
+  else{ /* 今の工程が消えた：その場所から先の未完了へ */
+    const prev=Math.max(-1,...map.slice(0,c)),un=p.steps.map((_,i)=>i).filter(i=>!E.doneIx.includes(i)),t=un.find(i=>i>prev)??un[0]??p.steps.length-1;
+    setStep(t);toast(`ROUTE APPLIED · Step ${t+1} から`)}
   renderExps();if(mode==='txt')renderTree();else renderCur()}
 function renderTree(){
   const li=n=>{const leaf=n.dur!==null||!n.kids.length&&!n.grp;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${(n.notes||[]).map(x=>`<span class="tn">⚠ ${esc(x)}</span>`).join('')}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
@@ -1342,6 +1371,9 @@ $('reset').onclick=()=>{E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save(
 $('prev').onclick=()=>setStep(E.cur-1);$('done').onclick=complete;
 $('expNote').addEventListener('input',()=>{E.note=$('expNote').value;save();fitNote()});
 addEventListener('resize',fitNote);document.fonts?.ready?.then(fitNote);
+$('runTo').onclick=finishTo;
+$('steps').addEventListener('click',e=>{const c=e.target.closest('.ck');if(c)toggleDone(+c.dataset.c)});
+$('steps').addEventListener('keydown',e=>{const c=e.target.closest('.ck');if(!c||e.key!==' '&&e.key!=='Enter')return;e.preventDefault();const i=c.dataset.c;toggleDone(+i);$('steps').querySelector(`.ck[data-c="${i}"]`)?.focus({preventScroll:true})});
 /* RUN の工程をドラッグ／↑↓キーで入れ替え */
 const sd={i:null,t:null,after:false,y:0,moved:false,timer:0};
 function sdMark(){for(const x of $('steps').querySelectorAll('.dropA,.dropB'))x.classList.remove('dropA','dropB');sd.t=null;
