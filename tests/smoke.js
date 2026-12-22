@@ -40,6 +40,9 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   const rawCtx=b.newContext.bind(b),rawPage=async o=>(await rawCtx(o)).newPage();
   b.newContext=async o=>{const c=await rawCtx(o),np=c.newPage.bind(c);c.newPage=async()=>{const pg=await np();await seedPg(pg,SEEDED);return pg};return c};
   b.newPage=async o=>(await b.newContext(o)).newPage();
+  // 互いに独立した試験を、別々のコンテキストで同時に3つずつ走らせる。動きの時間を見る試験（solo）は最後に単独で
+  const jobs=[],solos=[],job=f=>jobs.push(f),solo=f=>solos.push(f);
+  job(async()=>{
   for(const width of [1100,360]){
     const p=await b.newPage({viewport:{width,height:900}});
     const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -53,13 +56,16 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     const next=await p.textContent('#nextName');await p.click('#done');
     ok(await p.textContent('#stepName')===next,`${width}px COMPLETEで次工程へ`);
     ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=width,`${width}px 横にはみ出さない`);
-    if(width>760){const top=()=>p.$eval('#dial',e=>e.getBoundingClientRect().top);
-      await p.evaluate(()=>scrollTo(0,200));await p.waitForTimeout(150);const y0=await top();
-      await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(150);const y1=await top(),sc=await p.evaluate(()=>scrollY);
-      ok(sc>400&&Math.abs(y1-y0)<2&&y1>0,`${width}px 右の列をスクロールしてもタイマーは動かない`);await p.evaluate(()=>scrollTo(0,0))}
+    if(width>760){const pos=()=>p.evaluate(()=>['#dial','.c-clock','.c-next','.c-prog','#runAdd'].map(x=>document.querySelector(x).getBoundingClientRect()).map(r=>[Math.round(r.top),r.top>=0&&r.bottom<=innerHeight]));
+      const a=await pos();await p.hover('#steps');await p.mouse.wheel(0,3000);await p.waitForTimeout(300);const z=await pos(),st=await p.$eval('#steps',e=>[e.scrollTop,Math.round(e.scrollTop+e.clientHeight-e.scrollHeight)]);
+      ok(st[0]>100&&Math.abs(st[1])<2&&z.every((r,i)=>r[1]&&Math.abs(r[0]-a[i][0])<60)&&a.every(r=>r[1]),`${width}px 工程を最後までスクロールしてもタイマー群と + STEP が見える `+JSON.stringify([a,z,st]))}
+    else{await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(200);
+      ok(await p.evaluate(()=>{const r=document.getElementById('runAdd').getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&/\d/.test(document.getElementById('miniTime').textContent)&&document.getElementById('miniTime').offsetWidth>0}),`${width}px 下までスクロールしても残り時間と + STEP が見える`)}
     ok(!errs.length,`${width}px スクリプトエラーなし ${errs.join(' ')}`);
     await p.close();
   }
+  });
+  job(async()=>{
   const p=await b.newPage();await p.goto(url+'#memo');await p.waitForTimeout(2200);
   await p.fill('#memo','');await p.click('#memo');
   await p.keyboard.type('Cooled 25;c ->5;c and stired the solutoin with NaHCO3 in THF');
@@ -68,6 +74,37 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   await p.click('#check');await p.click('#fixAll');
   const f=await p.inputValue('#memo');
   ok(f.includes('stirred the solution')&&f.includes('NaHCO3')&&f.includes('THF'),'綴りの訂正（略号は誤りにしない）');
+  // 記号ボタンの列がスクロールしても残る
+  for(const w of [1100,360]){await p.setViewportSize({width:w,height:800});
+    await p.fill('#memo',Array.from({length:60},(_,i)=>'Line '+(i+1)+' stirred.').join('\n'));
+    await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(200);
+    const t=await p.$eval('[data-screen=memo] .tools',e=>e.getBoundingClientRect().top),bh=await p.$eval('.bar',e=>e.offsetHeight),sc=await p.evaluate(()=>scrollY);
+    ok(sc>800&&Math.abs(t-bh)<2,`${w}px メモをスクロールしても記号ボタンが残る`);
+    await p.click('.tools [data-ins="℃"]');ok((await p.inputValue('#memo')).includes('℃'),`${w}px スクロール後も記号ボタンで挿入できる`);
+    ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=w,`${w}px MEMO 横にはみ出さない`);
+    await p.evaluate(()=>scrollTo(0,0))}
+  await p.setViewportSize({width:1280,height:720});
+  // 定型文
+  await p.fill('#memo','');await p.click('#memo');
+  await p.keyboard.type('//st 25');
+  ok((await p.inputValue('#memo'))==='The mixture was stirred at 25 ℃ for ','定型文：//略語＋空白で展開し {_} にカーソル');
+  await p.keyboard.press('Tab');await p.keyboard.type('1 h. //q');await p.keyboard.press('Tab');
+  ok((await p.inputValue('#memo')).endsWith('25 ℃ for 1 h. The reaction was quenched with sat. NH4Cl aq. at 0 ℃.'),'定型文：Tabで文末へ移り、Tabで展開');
+  await p.fill('#memo','Washed with cold Et2O twice.');
+  await p.evaluate(()=>{const t=document.getElementById('memo');t.focus();t.setSelectionRange(0,t.value.length)});
+  await p.click('#phAdd');
+  await p.fill('#ped li:last-child input','wet');
+  await p.fill('#memo','');await p.click('#memo');await p.keyboard.type('Solid //wet ');
+  ok((await p.inputValue('#memo'))==='Solid Washed with cold Et2O twice.','定型文：選択範囲を登録し略語で展開');
+  await p.click('#phDone');
+  const n=await p.$$eval('#phr button',x=>x.length);
+  await p.reload();await p.waitForTimeout(2200);await p.waitForFunction(n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
+  {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
+  await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
+  ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
+  await p.screenshot({path:process.env.SHOT||'/dev/null'}).catch(()=>{});
+  });
+  job(async()=>{
   // 時間の数字が輪の内側に収まる（Windows の低い画面・字幅の広い書体を想定）
   for(const [w,h,font] of [[1229,577,''],[1536,730,''],[1229,577,'"DejaVu Sans",Verdana,sans-serif'],[390,844,'"DejaVu Sans",Verdana,sans-serif']]){
     const q=await b.newPage({viewport:{width:w,height:h}});await q.goto(url+'#run');await q.waitForTimeout(2300);
@@ -76,6 +113,8 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     const m=await q.evaluate(()=>{const t=document.getElementById('time').getBoundingClientRect(),c=document.getElementById('ring').getBoundingClientRect(),d=document.getElementById('dial').getBoundingClientRect();
       return{tw:t.width,inner:c.width*0.8,dx:Math.abs(t.left+t.width/2-(d.left+d.width/2))}});
     ok(m.tw<=m.inner&&m.dx<2,`${w}x${h}${font?' 広い書体':''} 時間の数字が輪の内側の中央に収まる（${Math.round(m.tw)}/${Math.round(m.inner)}px）`);await q.close()}
+  });
+  job(async()=>{
   // 計測中も輪がずれない（画面の段組みと「計測中」の印が同じ名前で衝突していた）
   for(const [w,h] of [[1366,768],[1920,1080],[1100,900]]){const q=await b.newPage({viewport:{width:w,height:h}});await q.goto(url+'#run');await q.waitForTimeout(2300);
     const g=()=>q.evaluate(()=>{const d=document.getElementById('dial').getBoundingClientRect(),v=document.querySelector('#dial svg').getBoundingClientRect(),t=document.getElementById('time').getBoundingClientRect(),l=document.getElementById('dialLbl').getBoundingClientRect();
@@ -83,6 +122,8 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     const s0=await g();await q.click('#go');await q.waitForTimeout(400);const s1=await g();
     ok(s0.dx<1&&s1.dx<1&&s1.tx<2&&s1.lx<3&&s1.chip!=='grid',`${w}x${h} 計測中も輪・数字・REMAINING が中央に揃う `+JSON.stringify(s1));
     await q.goto(url);await q.waitForTimeout(400);ok(await q.$eval('#nows .now.run',e=>getComputedStyle(e).gridTemplateColumns.split(' ').length===3),`${w}px 計測中の実験もメニューの行が崩れない`);await q.close()}
+  });
+  job(async()=>{
   // (2) 見本ルートなしで始まる
   {const q=await rawPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#route');await q.waitForTimeout(800);
@@ -94,6 +135,8 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     await q.keyboard.type('Stir at rt');await q.keyboard.press('Enter');await q.keyboard.press('Enter');await q.click('#routeApply');
     await q.goto(url+'#run');await q.waitForTimeout(300);{const r=[await q.textContent('#stepName'),await q.textContent('#time')];ok(r[0]==='Stir at rt'&&/^(60:00|1:00:00)$/.test(r[1]),'初回：組んだ工程が RUN に出る '+r.join(' '))}
     ok(!errs.length,'初回：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  });
+  job(async()=>{
   // v1 からの移行
   for(const [label,st,check] of [
     ['手つかずの見本ルートは空にする',{route:SAMPLE,cur:0,doneIx:[],memo:'old note'},async q=>(await q.$$eval('#steps button',x=>x.length))===0&&(await q.textContent('#crumb')).includes('まだ工程がありません')],
@@ -102,6 +145,8 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     await q.goto(url+'#run');await q.waitForTimeout(400);
     ok(await check(q),'移行：'+label);
     await q.goto(url+'#memo');await q.waitForTimeout(300);ok((await q.inputValue('#memo'))==='old note','移行：メモを引き継ぐ（'+label+'）');await q.close()}
+  });
+  job(async()=>{
   // (1) 並行して複数の実験
   {const q=await rawPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await seedPg(q,SEEDED);await q.clock.install({time:new Date('2026-12-21T09:00:00')});
@@ -139,6 +184,8 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('[data-xs="del"]');ok((await q.$$eval('#exps .ex',x=>x.length))===2,'並行：削除');
     await q.setViewportSize({width:360,height:800});await q.waitForTimeout(200);ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=360,'並行：360px 横にはみ出さない');
     ok(!errs.length,'並行：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  });
+  job(async()=>{
   // BOARD：実験を並べて一覧
   {const q=await rawPage({viewport:{width:1440,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     const RB='Route B\n  Stir | 5\n  Filter | 3\n  Dry | 10';
@@ -168,8 +215,9 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     for(const w of [390,360]){await q.setViewportSize({width:w,height:800});await q.waitForTimeout(200);
       ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w&&await q.$$eval('#board .bx',x=>{const r=x.map(e=>e.getBoundingClientRect());return r[1].top>=r[0].bottom-1}),`BOARD：${w}px 縦に並び横にはみ出さない`)}
     ok(!errs.length,'BOARD：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  });
   // 上のタブ・RUN から工程追加・ROUTE の記号
-  for(const w of [1280,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+  for(const w of [1280,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     const RB='Route B\n  Stage 1\n    Reaction\n      Cool to 0 ℃ | 10\n      Stir | 5\n    Workup\n      Filter | 3';
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RB,draft:RB,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
     await q.goto(url+'#run');await q.waitForTimeout(2500);
@@ -194,13 +242,15 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('#modeCard');await q.waitForTimeout(300);await q.click('#cv [data-card]');await q.click('#shT');await q.keyboard.press('End');await q.keyboard.type(' at -78;c');
     ok((await q.inputValue('#shT'))==='Cool to 0 ℃ at -78 ℃','ROUTE CARDS：編集シートでも置き換え');await q.keyboard.press('Escape');
     {const nm=await q.$('#cv .sg-h input.nm');await nm.click();await nm.press('End');await q.keyboard.type(' 0;c');ok((await nm.inputValue()).endsWith('0 ℃'),'ROUTE CARDS：段階名でも置き換え')}
-    ok(!errs.length,`タブ・工程追加 ${w}px：スクリプトエラーなし `+errs.join(' '));await q.close()}
+    ok(!errs.length,`タブ・工程追加 ${w}px：スクリプトエラーなし `+errs.join(' '));await q.close()});
+  job(async()=>{
   // 空のルートでも RUN から追加
   {const q=await rawPage({viewport:{width:1100,height:860}});await q.goto(url+'#run');await q.waitForTimeout(2500);
     await q.click('#runAdd');ok(await q.isHidden('#adWhere'),'工程追加：空のルートでは場所の選択なし');await q.fill('#adT','Dry flask under N2');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
     ok((await q.textContent('#stepName'))==='Dry flask under N2'&&(await q.textContent('#time'))==='10:00','工程追加：空のルートなら実験名のルートを作り最初の工程に');await q.close()}
+  });
   // ルートの注意・メモ
-  for(const w of [1366,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+  for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     const RN='Route A\n  Stage 1\n    ! Ar 下で行う\n    Reaction\n      ! 内温 5 ℃ 以下\n      Cool to 0 ℃ | 10\n      Add LiAlH4 portionwise | 10\n        ! 発熱注意\n      Stir | 30\n    Workup\n      Quench | 15\n        ! H2 発生\n      Filter | 10';
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RN,draft:RN,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
     await q.goto(url+'#run');await q.waitForTimeout(2500);
@@ -231,7 +281,8 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('#tabs [data-tab="run"]');await q.click('#runAdd');await q.fill('#adT','Dry');await q.fill('#adN','真空ポンプのトラップを冷やす');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
     ok((await rt()).route.includes('      Dry\n        ! 真空ポンプのトラップを冷やす'),'注意：RUN の + STEP でも書ける');
     ok(!errs.length,`注意 ${w}px：スクリプトエラーなし `+errs.join(' '));
-    ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`注意 ${w}px：横にはみ出さない`);await q.close()}
+    ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`注意 ${w}px：横にはみ出さない`);await q.close()});
+  solo(async()=>{
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);
@@ -251,11 +302,15 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('#cv [data-card]:has-text("Stir at 0")');await q.click('[data-sh="ok"]');
     ok(!(await q.$eval('#cv',e=>e.classList.contains('enter'))),'動き：編集のたびには再生しない');
     ok(!errs.length,'動き：スクリプトエラーなし '+errs.join(' '));await q.close()}
+  });
+  solo(async()=>{
   {const c=await b.newContext({reducedMotion:'reduce',viewport:{width:1100,height:900}});const q=await c.newPage();
     await q.goto(url+'#route');await q.waitForTimeout(1000);
     ok(await q.$eval('#cv',e=>!e.classList.contains('enter')&&!e.querySelector('.rv')),'動き：動きを減らす設定では再生しない');
     const anim=await q.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>getComputedStyle(e).animationName!=='none').length);
     ok(anim===0,'動き：動きを減らす設定ではアニメーション0件');await c.close()}
+  });
+  job(async()=>{
   // ROUTE：VISUAL エディタ
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]'); // Stir at 0 ℃ を進行中に
@@ -307,6 +362,8 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.setViewportSize({width:360,height:800});await q.waitForTimeout(200);
     ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=360,'ROUTE 360px 横にはみ出さない');
     ok(!errs.length,'ROUTE スクリプトエラーなし '+errs.join(' '));await q.close()}
+  });
+  job(async()=>{
   // ROUTE：CARDS
   {const q=await b.newPage({viewport:{width:1280,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url+'#run');await q.waitForTimeout(2200);await q.click('#steps button[data-i="3"]');
@@ -363,35 +420,47 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
       await q.keyboard.press('Escape');
       ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`CARDS ${w}px 横にはみ出さない`)}
     ok(!errs.length,'CARDS スクリプトエラーなし '+errs.join(' '));await q.close()}
-  // 記号ボタンの列がスクロールしても残る
-  for(const w of [1100,360]){await p.setViewportSize({width:w,height:800});
-    await p.fill('#memo',Array.from({length:60},(_,i)=>'Line '+(i+1)+' stirred.').join('\n'));
-    await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(200);
-    const t=await p.$eval('[data-screen=memo] .tools',e=>e.getBoundingClientRect().top),bh=await p.$eval('.bar',e=>e.offsetHeight),sc=await p.evaluate(()=>scrollY);
-    ok(sc>800&&Math.abs(t-bh)<2,`${w}px メモをスクロールしても記号ボタンが残る`);
-    await p.click('.tools [data-ins="℃"]');ok((await p.inputValue('#memo')).includes('℃'),`${w}px スクロール後も記号ボタンで挿入できる`);
-    ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=w,`${w}px MEMO 横にはみ出さない`);
-    await p.evaluate(()=>scrollTo(0,0))}
-  await p.setViewportSize({width:1280,height:720});
-  // 定型文
-  await p.fill('#memo','');await p.click('#memo');
-  await p.keyboard.type('//st 25');
-  ok((await p.inputValue('#memo'))==='The mixture was stirred at 25 ℃ for ','定型文：//略語＋空白で展開し {_} にカーソル');
-  await p.keyboard.press('Tab');await p.keyboard.type('1 h. //q');await p.keyboard.press('Tab');
-  ok((await p.inputValue('#memo')).endsWith('25 ℃ for 1 h. The reaction was quenched with sat. NH4Cl aq. at 0 ℃.'),'定型文：Tabで文末へ移り、Tabで展開');
-  await p.fill('#memo','Washed with cold Et2O twice.');
-  await p.evaluate(()=>{const t=document.getElementById('memo');t.focus();t.setSelectionRange(0,t.value.length)});
-  await p.click('#phAdd');
-  await p.fill('#ped li:last-child input','wet');
-  await p.fill('#memo','');await p.click('#memo');await p.keyboard.type('Solid //wet ');
-  ok((await p.inputValue('#memo'))==='Solid Washed with cold Et2O twice.','定型文：選択範囲を登録し略語で展開');
-  await p.click('#phDone');
-  const n=await p.$$eval('#phr button',x=>x.length);
-  await p.reload();await p.waitForTimeout(2200);await p.waitForFunction(n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
-  {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
-  await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
-  ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
-  await p.screenshot({path:process.env.SHOT||'/dev/null'}).catch(()=>{});
+  });
+  // 低い画面・注意つき・長い手順でも、右の列に全部収まる
+  job(async()=>{const RL='Route\n  Stage 1\n    ! Ar 下で行う\n    Reaction\n      ! 内温 5 ℃ 以下\n'+Array.from({length:30},(_,i)=>`      Step no ${i+1} | 10\n        ! 注意 ${i+1}`).join('\n');
+    for(const [w,h] of [[1366,768],[1920,1080],[1180,820],[820,1180]]){const q=await rawPage({viewport:{width:w,height:h}});
+      await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RL,draft:RL,cur:20,doneIx:[],remain:null,endAt:null,memo:''}]});await q.goto(url+'#run');await q.waitForTimeout(2300);
+      const m=()=>q.evaluate(()=>{const u=document.getElementById('steps').getBoundingClientRect(),c=document.querySelector('#steps .cur').getBoundingClientRect();
+        return{all:['#dial','#done','.c-clock','.c-next','.c-prog','#noteCard','#runAdd'].map(x=>document.querySelector(x).getBoundingClientRect()).every(r=>r.top>=0&&r.bottom<=innerHeight),list:Math.round(u.height),cur:c.top>=u.top&&c.bottom<=u.bottom,ov:document.getElementById('side').scrollHeight-document.getElementById('side').clientHeight}});
+      const a=await m();ok(a.all&&a.list>=149&&a.ov<2&&a.cur,`${w}x${h} タイマー群・+ STEP・COMPLETE が同時に見え、今の工程が一覧に出ている `+JSON.stringify(a));await q.close()}});
+  // RUN で工程の入れ替え
+  job(async()=>{for(const w of [1366,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    const RO='Route A\n  Stage 1\n    Setup\n      A | 10\n    Reaction\n      ! 低温\n      B | 20\n        ! 発熱注意\n      C | 30\n    Workup\n      D | 5';
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RO,draft:RO,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});await q.goto(url+'#run');await q.waitForTimeout(2300);
+    const ex=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0]),names=()=>q.$$eval('#steps button',x=>x.map(e=>e.children[1].firstChild.textContent).join(''));
+    const drag=async(i,t,f)=>{await q.locator('#steps .sh').nth(i).scrollIntoViewIfNeeded();if(w<500)await q.evaluate(()=>scrollTo(0,document.body.scrollHeight));
+      const a=await q.locator('#steps .sh').nth(i).boundingBox(),b=await q.locator('#steps .sr').nth(t).boundingBox();
+      await q.mouse.move(a.x+a.width/2,a.y+a.height/2);await q.mouse.down();await q.mouse.move(a.x+20,a.y+a.height/2+8,{steps:2});await q.mouse.move(a.x+20,b.y+b.height*f,{steps:6})};
+    await q.click('#go');const end=(await ex()).endAt;
+    await drag(2,1,.2);ok(await q.$eval('#steps',e=>!!e.querySelector('.dropB')),`入れ替え ${w}px：落とす場所に線が出る`);await q.mouse.up();
+    {const e=await ex();ok((await names())==='ACBD'&&e.route.includes('      C | 30\n      B | 20\n        ! 発熱注意\n')&&e.draft===e.route,`入れ替え ${w}px：ドラッグで順番が変わり、注意もついてくる `+(await names()));
+     ok(e.cur===2&&e.doneIx.join()==='0'&&e.endAt===end&&(await q.textContent('#stepName'))==='B'&&(await q.textContent('#go'))==='PAUSE',`入れ替え ${w}px：計測中の工程とタイマーはそのまま`)}
+    await drag(0,3,.8);await q.mouse.up();
+    {const e=await ex();ok((await names())==='CBDA'&&e.route.includes('    Setup:\n')&&e.route.endsWith('      D | 5\n      A | 10')&&e.doneIx.join()==='3'&&e.cur===1,`入れ替え ${w}px：別の Phase へ移せて、空の Phase は残り、完了の印もついていく`)}
+    await drag(3,0,.2);await q.keyboard.press('Escape');await q.mouse.up();ok((await names())==='CBDA',`入れ替え ${w}px：Esc で取り消し`);
+    await q.locator('#steps .sh').nth(1).focus();await q.keyboard.press('ArrowUp');ok((await names())==='BCDA'&&(await q.evaluate(()=>document.activeElement.dataset.h))==='0',`入れ替え ${w}px：↑ キーで移動しフォーカスも残る`);
+    await q.keyboard.press('ArrowDown');await q.keyboard.press('ArrowDown');ok((await names())==='CBDA'&&(await ex()).route.includes('    Workup\n      B | 20\n'),`入れ替え ${w}px：境目では隣の Phase へ入る`);
+    ok((await ex()).cur===1&&(await q.textContent('#stepName'))==='B',`入れ替え ${w}px：つかんでも工程は切り替わらない`);
+    ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`入れ替え ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  // 実験全体のメモ
+  job(async()=>{for(const w of [1366,390]){const q=await b.newPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));await q.goto(url+'#run');await q.waitForTimeout(2300);
+    await q.click('#expNote');await q.keyboard.type('SM 1.2 g, 25;c -> rt;u;d;x ;t');const v=await q.inputValue('#expNote');
+    ok(/^SM 1\.2 g, 25 ℃ → rt↑↓× \[\d\d:\d\d\] $/.test(v),`実験メモ ${w}px：RUN で書けて記号も置き換わる `+v);
+    for(const t of ['route','memo']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);ok(await q.isVisible('#expNote')&&(await q.inputValue('#expNote'))===v,`実験メモ ${w}px：${t.toUpperCase()} でも同じメモ`)}
+    ok((await q.inputValue('#memo'))==='',`実験メモ ${w}px：ELN 用の MEMO とは別`);
+    await q.click('#exAdd');await q.keyboard.press('Enter');ok((await q.inputValue('#expNote'))==='',`実験メモ ${w}px：実験ごとに別`);
+    await q.click('#exps .ex:has-text("Exp 1")');ok((await q.inputValue('#expNote'))===v,`実験メモ ${w}px：戻すと残っている`);
+    await q.reload();await q.waitForTimeout(2300);ok((await q.inputValue('#expNote'))===v,`実験メモ ${w}px：再読込後も残る`);
+    await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(300);ok((await q.textContent('#board .bx-note')).startsWith('SM 1.2 g')&&await q.isHidden('#xNote'),`実験メモ ${w}px：BOARD のカードに出る`);
+    ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`実験メモ ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  const guard=async f=>{try{await f()}catch(e){ok(false,'試験が途中で止まった：'+e.message.split('\n')[0]+' '+(e.stack.match(/smoke\.js:\d+/)||''))}};
+  await Promise.all([0,1,2].map(async()=>{while(jobs.length)await guard(jobs.shift())}));
+  for(const f of solos)await guard(f);
   await b.close();
   console.log(fail?`${fail} 件失敗`:'全項目合格');process.exit(fail?1:0);
 })();

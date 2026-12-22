@@ -143,8 +143,41 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 /* 広い画面：タイマー側を固定し、右の列だけをスクロールさせる */
 @media (min-width:761px){
  .pin{position:sticky;top:calc(var(--barh,56px) + 16px)}
- .pin .dial{width:min(100%,400px,max(220px,calc(100dvh - var(--barh,56px) - 250px)))}
+ .pin .dial{width:min(100%,400px,max(220px,calc(100dvh - var(--sidetop,190px) - 185px)))}
+ .runh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ body:has([data-screen=run]:not([hidden])) main{padding-bottom:16px}
+ .side{position:sticky;top:calc(var(--barh,56px) + 16px);display:flex;flex-direction:column;max-height:max(400px,calc(100dvh - var(--sidetop,190px) - 16px));overflow:hidden auto}
+ .side>*{flex:none}
+ .side .steps{flex:1 1 auto;min-height:150px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a3a44 transparent}
+ .side .hrow{margin:14px 0 0;padding:8px 0}
+ .side .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .side .card{padding:10px 14px}
+ .side .card.note,.side .c-next{grid-column:1/-1}
+ .side .c-prog{order:-1}.side .c-clock{order:-2}
+ .side .c-clock .big{font-size:26px}
+ .side #noteBody{max-height:22dvh;overflow:auto}
 }
+@media (min-width:761px) and (max-height:820px){
+ .side .cards{gap:7px}.side .card{padding:6px 12px}.side .c-clock .big{font-size:22px}.side .card .v{font-size:16px;margin:0}
+ .side #noteBody{max-height:15dvh}.side .segs{margin:7px 0 3px}.side .card.note .nv{margin:0;font-size:15px}.side .card.note .nc{margin-top:3px}
+ .side .hrow{margin-top:8px;padding:5px 0}
+}
+.cards{display:grid;gap:10px}.cards .card+.card{margin-top:0}
+.mini-t{display:none}
+.xnote{display:flex;align-items:flex-start;gap:10px;margin:-6px 0 16px}
+.xnote label{flex:none;font-size:10px;letter-spacing:.2em;color:var(--hi);min-height:0;padding-top:11px;display:block}
+#expNote{flex:1;min-width:0;min-height:38px;max-height:132px;resize:none;overflow:auto;font-size:14px;line-height:1.5;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#expNote:focus{border-color:var(--accent);outline:none}
+.xnote[hidden]{display:none}
+.bx-note{font-size:12px;line-height:1.5;color:var(--fg);opacity:.85;border-left:2px solid var(--accent);padding-left:8px;overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* RUN の工程の入れ替え */
+.sr{display:flex;align-items:stretch;position:relative}
+.sr>button{flex:1;min-width:0}
+.sh{flex:none;width:40px;display:grid;place-items:center;border-top:1px solid var(--line);color:#6a6a76;font-size:14px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sh:hover,.sh:focus-visible{color:var(--fg);background:#15151a}
+.sr.lift{opacity:.4;background:var(--soft)}
+.sr.dropB::before,.sr.dropA::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--hi);border-radius:2px;z-index:1;pointer-events:none}
+.sr.dropB::before{top:-1px}.sr.dropA::after{bottom:-2px}
 .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
 .dial circle{fill:none;stroke-width:3}
 .dial .track{stroke:var(--line)}
@@ -414,6 +447,9 @@ button:not(.branch):active{transform:scale(.96)}
  #routeText{min-height:300px}
  h1{font-size:18px}
  .ctl button{white-space:nowrap;padding:8px 6px}
+ .side .hrow{position:sticky;top:var(--barh,56px);z-index:3;background:var(--bg);padding:8px 0;margin-bottom:0}
+ .mini-t{display:inline;margin-left:auto;font-size:18px;font-weight:300;letter-spacing:.04em;color:var(--fg);font-variant-numeric:tabular-nums}
+ .mini-t.up{color:var(--hi);font-weight:600}
 }
 @media (max-width:520px){
  .bar{gap:8px}
@@ -448,6 +484,7 @@ button:not(.branch):active{transform:scale(.96)}
 
 <main>
  <nav class="exps" id="exps" aria-label="実験の切り替え" hidden></nav>
+ <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="この実験全体のメモ（;c ℃ や -&gt; → も使える）" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
  <section class="screen" data-screen="menu">
   <h1>SYNTHESIS</h1>
   <p class="lead">SELECT A BRANCH</p>
@@ -466,7 +503,7 @@ button:not(.branch):active{transform:scale(.96)}
   <div class="board" id="board" aria-label="実験の進捗一覧"></div>
  </section>
  <section class="screen" data-screen="run" hidden>
-  <h1>RUN</h1>
+  <h1 class="runh">RUN</h1>
   <div class="runlay">
    <div class="pin">
     <nav class="crumb" id="crumb" aria-label="現在地"></nav>
@@ -492,8 +529,9 @@ button:not(.branch):active{transform:scale(.96)}
      <button id="done" class="wide">COMPLETE →</button>
     </div>
    </div>
-   <div>
-    <div class="card">
+   <div class="side" id="side">
+    <div class="cards">
+    <div class="card c-clock">
      <div class="k">CLOCK</div>
      <div class="big" id="clockBig">--:--:--</div>
      <div class="m" id="eta"></div>
@@ -502,18 +540,19 @@ button:not(.branch):active{transform:scale(.96)}
      <div class="k">⚠ NOTE</div>
      <div id="noteBody"></div>
     </div>
-    <div class="card">
+    <div class="card c-next">
      <div class="k">NEXT</div>
      <div class="v" id="nextName"></div>
      <div class="m" id="nextMeta"></div>
      <div class="m nnote" id="nextNote" hidden></div>
     </div>
-    <div class="card">
+    <div class="card c-prog">
      <div class="k">PROGRESS</div>
      <div class="segs" id="segs"></div>
      <div class="m" id="progText"></div>
     </div>
-    <h2 class="hrow">STEPS<button id="runAdd" class="addstep" aria-label="工程を追加">+ STEP</button></h2>
+    </div>
+    <h2 class="hrow">STEPS<span class="mini-t" id="miniTime" aria-hidden="true"></span><button id="runAdd" class="addstep" aria-label="工程を追加">+ STEP</button></h2>
     <ul class="steps" id="steps"></ul>
    </div>
   </div>
@@ -697,7 +736,7 @@ const PHRASES=[
  {key:'fc',text:'The residue was purified by flash column chromatography (hexane/EtOAc = {_}) to give '},
  {key:'log',text:'[{time:s}] {step}: {_}'}];
 const newId=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const blankExp=name=>({id:newId(),name,route:'',draft:'',cur:0,doneIx:[],remain:null,endAt:null,memo:'',fired:false});
+const blankExp=name=>({id:newId(),name,route:'',draft:'',cur:0,doneIx:[],remain:null,endAt:null,memo:'',note:'',fired:false});
 let S={v:2,exps:[],active:null,phrases:PHRASES,dict:[],ignore:[],opt:{auto:true,log:true,beep:true,splash:true}};
 /* v1（実験1つ）からの移行：見本ルートは手を加えていなければ空にする */
 function fromV1(d){const e=blankExp('Exp 1'),plain=d.route===LEGACY_SAMPLE&&(d.draft===undefined||d.draft===LEGACY_SAMPLE);
@@ -708,7 +747,7 @@ function loadState(d){if(!d)return;const opt={...S.opt,...(d.opt||{})};
   else S={...S,exps:[fromV1(d)],active:null,phrases:Array.isArray(d.phrases)?d.phrases:S.phrases,dict:d.dict||[],ignore:d.ignore||[],opt}}
 try{loadState(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
 if(!S.exps.length)S.exps=[blankExp('Exp 1')];
-for(const x of S.exps){if(typeof x.draft!=='string')x.draft=x.route||'';x.doneIx??=[];x.memo??=''}
+for(const x of S.exps){if(typeof x.draft!=='string')x.draft=x.route||'';x.doneIx??=[];x.memo??='';x.note??=''}
 let E=S.exps.find(x=>x.id===S.active)||S.exps[0];S.active=E.id;
 const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
 setBarH();addEventListener('resize',setBarH);
@@ -767,10 +806,17 @@ function renderNow(){const box=$('nows');if(!box)return;
    <span class="t">${st&&(st.sec||e.endAt)?esc(x.cls==='up'?'TIME UP':fmt(x.r??expRemain(e))):'--:--'}</span>
    <span><span class="s">${esc(e.name)} · ${st?esc(st.title):'ROUTE を組んでください'}</span><br><span class="p">${st?esc(st.path.map(short).join(' → ')):''}</span></span>
    <span class="go">${x.cls==='run'?'RUNNING':x.cls==='up'?'TIME UP':x.cls==='fin'?'DONE':'OPEN'}</span></a>`}).join('')+`<button class="add" id="nowAdd">+ NEW EXPERIMENT</button>`}
+/* 実験全体のメモ */
+function fitNote(){const t=$('expNote');if($('xNote').hidden)return;t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px';setSide()}
+function renderNote(){$('expNote').value=E.note||'';fitNote()}
+/* RUN：右の列が画面に収まる高さを、列の始まる位置から決める */
+function setSide(){const r=document.querySelector('.runlay');if(!r.offsetParent)return;document.documentElement.style.setProperty('--sidetop',Math.round(r.getBoundingClientRect().top+scrollY)+'px')}
+function showCur(){const u=$('steps'),b=u.querySelector('button.cur');if(!b||u.scrollHeight<=u.clientHeight+1)return;
+  const a=u.getBoundingClientRect(),c=b.getBoundingClientRect();if(c.top<a.top+30||c.bottom>a.bottom-30)u.scrollTop+=c.top-a.top-(a.height-c.height)/2}
 function switchExp(id,quiet){const e=S.exps.find(x=>x.id===id);if(!e)return;const ch=e!==E;
-  E=e;S.active=id;R=P(E);if(E.cur>=R.steps.length)E.cur=0;hist=[];save();renderExps();
+  E=e;S.active=id;R=P(E);if(E.cur>=R.steps.length)E.cur=0;hist=[];save();renderExps();renderNote();
   const scr=document.querySelector('.screen:not([hidden])')?.dataset.screen;
-  if(scr==='run'){renderRun();if(ch&&!quiet){pulse($('dial'),'flare');stagger($('crumb'),':scope>*')}}
+  if(scr==='run'){renderRun();showCur();if(ch&&!quiet){pulse($('dial'),'flare');stagger($('crumb'),':scope>*')}}
   if(scr==='route'){animNext=ch;setMode(mode)}
   if(scr==='memo'){$('memo').value=E.memo;memoStat();$('issues').innerHTML='';issues=[];$('fixAll').hidden=true}
   tick()}
@@ -784,13 +830,14 @@ function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expR
   const eta=left>0&&x.cls!=='fin'?(e.endAt?'終了予定 '+hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
   const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · '+eta:''):'ROUTE で工程を組むと進捗が出ます';
   return{p,x,st,n,badge,time,off,meta}}
-const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e===E].join('|');
+const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E].join('|');
 function renderBoard(){const box=$('board');if(!box)return;
   const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
   $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
   box.innerHTML=S.exps.map((e,i)=>{const d=all[i],nx=d.p.steps[e.cur+1];
     return`<article class="bx${d.x.cls?' s-'+d.x.cls:''}${e===E?' s-on':''}" data-ex="${e.id}" data-k="${esc(bxKey(e,d))}" aria-label="${esc(e.name)}">
     <header><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="badge">${d.badge}</span></header>
+    ${e.note?.trim()?`<div class="bx-note" title="${esc(e.note)}">${esc(e.note.trim())}</div>`:''}
     ${d.n?`<div class="bx-main"><div class="mini"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="prog" cx="50" cy="50" r="44" pathLength="1000" stroke-dasharray="1000" style="stroke-dashoffset:${d.off}"/></svg><span class="mt">${d.time}</span></div>
      <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
@@ -880,7 +927,7 @@ function stagger(root,sel,hero){if(calm())return;const els=[...root.querySelecto
   root.classList.remove('enter');void root.offsetWidth;root.classList.add('enter');
   clearTimeout(root._et);root._et=setTimeout(()=>{root.classList.remove('enter');els.forEach(e=>e.classList.remove('rv','hero'))},Math.min(els.length,15)*70+1900)}
 function pulse(el,cls,ms=1900){if(!el||calm())return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);clearTimeout(el['_p'+cls]);el['_p'+cls]=setTimeout(()=>el.classList.remove(cls),ms)}
-function setStep(i){const was=E.cur;E.cur=Math.max(0,Math.min(R.steps.length-1,i));E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun();
+function setStep(i){const was=E.cur;E.cur=Math.max(0,Math.min(R.steps.length-1,i));E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun();if(was!==E.cur)showCur();
   if(was!==E.cur&&!$('dial').closest('.screen').hidden){pulse($('dial'),'flare');pulse($('nextName').closest('.card'),'glowing');if(step()?.note)pulse($('noteCard'),'nudge');stagger($('crumb'),':scope>*')}}
 $('nFlag').onclick=()=>{$('noteCard').scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'});pulse($('noteCard'),'glowing')};
 let actx=null;
@@ -920,7 +967,7 @@ function renderRun(){
   let last='';
   $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.slice(0,-1).map(short).join(' → ');let h='';
     if(g!==last){h=`<li class="stage">${esc(g||'ROUTE')}</li>`;last=g}
-    return h+`<li><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button></li>`}).join('');
+    return h+`<li class="sr"><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span></li>`}).join('');
   $('go').textContent=E.endAt?'PAUSE':'START';
   $('go').disabled=!st||!st.sec&&!E.endAt&&remain()<=0;
   $('prev').disabled=E.cur<=0;
@@ -934,7 +981,7 @@ const dialRO=new ResizeObserver(()=>fitTime(true));dialRO.observe($('dial'));
 document.fonts?.ready?.then(()=>fitTime(true));
 function tick(){
   const st=step(),r=remain(),tot=st?.sec||0;
-  const t=fmt(r);$('time').textContent=st&&(tot||E.endAt)?t:'--:--';fitTime();
+  const t=fmt(r);$('time').textContent=st&&(tot||E.endAt)?t:'--:--';$('miniTime').textContent=st&&(tot||E.endAt)?(r<0?'+':'')+t:'';$('miniTime').classList.toggle('up',!!st&&tot>0&&r<=0);fitTime();
   $('dial').classList.toggle('run',!!E.endAt&&r>0);
   $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':E.endAt?'REMAINING':'PAUSED';
   $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;
@@ -965,7 +1012,20 @@ function snap(){hist.push(E.draft);if(hist.length>60)hist.shift();$('undo').disa
 let mode='card',animNext=false;
 const renderCur=()=>mode==='card'?renderCards():renderVE();
 function commit(rerender=true){E.draft=serialize(M);save();if(rerender)renderCur();else dockMsg()}
-function loadModel(){const p=parse(E.draft);M=toModel(p.tree);if(p.notes.length&&M[0])M[0].n=[p.notes.join('\n'),M[0].n].filter(Boolean).join('\n')}
+function modelOf(text){const p=parse(text),m=toModel(p.tree);if(p.notes.length&&m[0])m[0].n=[p.notes.join('\n'),m[0].n].filter(Boolean).join('\n');return m}
+function loadModel(){M=modelOf(E.draft)}
+/* RUN：工程 i を工程 t の前（after なら後ろ）へ。計測・現在地・完了の印は工程についていく */
+function flatSteps(l,o=[]){for(const n of l)n.g?flatSteps(n.k,o):o.push({n,l});return o}
+function moveStep(i,t,after){
+  if(i===t||!R.steps[i]||!R.steps[t])return false;
+  const same=E.draft===E.route,m=modelOf(E.route),f=flatSteps(m);
+  if(f.length!==R.steps.length){toast('このルートは ROUTE の画面で並べ替えてください');return false}
+  const a=f[i],b=f[t],before=serialize(m);a.l.splice(a.l.indexOf(a.n),1);b.l.splice(b.l.indexOf(b.n)+(after?1:0),0,a.n);
+  const text=serialize(m);if(text===before)return false;
+  const o=flatSteps(m).map(x=>x.n),at=k=>o.indexOf(f[k].n);
+  E.route=text;if(same)E.draft=text;E.doneIx=E.doneIx.map(at);E.cur=at(E.cur);R=P(E);save();renderRun();
+  const li=$('steps').querySelector(`button[data-i="${at(i)}"]`)?.closest('.sr');pulse(li,'glowing',1400);
+  toast(`「${a.n.t}」を ${at(i)+1} 番目へ`+(same?'':' · ROUTE の未適用の編集はそのまま'));return at(i)}
 const noteOpen=new Set();
 const first=t=>(t||'').split('\n')[0];
 function fitTA(el){if(!el)return;el.style.height='auto';el.style.height=el.scrollHeight+2+'px'}
@@ -1237,11 +1297,11 @@ function autoRep(e){const isMemo=e.target.id==='memo';if(isMemo&&e.inputType==='
   if(/\/\/[A-Za-z0-9_-]+ $/.test(ta.value.slice(0,a))){ta.setRangeText('',a-1,a,'end');if(tryExpand())return;ta.setRangeText(' ',ta.selectionStart,ta.selectionStart,'end')}}
   if(!S.opt.auto||e.inputType!=='insertText')return;const ta=e.target,a=ta.selectionStart;if(a==null||a!==ta.selectionEnd)return;
   const before=ta.value.slice(0,a);if(e.data===' '&&/[→←]  $/.test(before)){ta.setRangeText('',a-1,a,'end');return}
-  for(const[re,to]of REP){if(!isMemo&&to instanceof Function)continue;const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
+  for(const[re,to]of REP){if(!isMemo&&ta.id!=='expNote'&&to instanceof Function)continue;const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
     ta.setRangeText(rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a,'end');break}}}
 /* ROUTE・工程追加でも記号の置き換え（各欄の input 処理より先に書き換える） */
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='memo'||!t.matches?.('textarea,input:not([type]),input[type=text]'))return;
-  if(t.closest('[data-screen=route],#sheet,#addSheet')&&!t.matches('#shD,#adD'))autoRep(e)},true);
+  if(t.closest('[data-screen=route],#sheet,#addSheet,#xNote')&&!t.matches('#shD,#adD'))autoRep(e)},true);
 function grow(){const ta=$('memo');if(ta.offsetParent===null)return;const y=scrollY;ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px';scrollTo(0,y)}
 addEventListener('resize',()=>grow());
 function memoStat(){grow();const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
@@ -1251,12 +1311,13 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('
 /* ---------- routing + Branch Resolve ---------- */
 const SCREENS=['menu','board','run','route','memo','config'];
 function show(name){
-  $('exps').hidden=!['run','route','memo'].includes(name);if(!$('exps').hidden)renderExps();
+  $('exps').hidden=$('xNote').hidden=!['run','route','memo'].includes(name);if(!$('exps').hidden)renderExps();
   if(!SCREENS.includes(name))name='menu';
   for(const a of $('tabs').children){if(a.dataset.tab===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}setBarH();
   document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
   $('branches').classList.remove('resolving');document.querySelectorAll('.branch').forEach(b=>b.classList.remove('chosen'));
-  if(name==='run'){renderRun();stagger(document.querySelector('[data-screen=run]'),'.crumb,.dial,.ctl,.card,h2,.steps>li');setTimeout(()=>pulse($('dial'),'flare'),450)}
+  if(!$('xNote').hidden)renderNote();
+  if(name==='run'){renderRun();setSide();showCur();stagger(document.querySelector('[data-screen=run]'),'.crumb,.dial,.ctl,.card,h2,.steps>li');setTimeout(()=>pulse($('dial'),'flare'),450)}
   if(name==='route'){animNext=true;let m='card';try{m=localStorage.getItem(KEY+'-mode')||'card'}catch(e){}hist=[];setMode(m)}
   if(name==='memo'){$('memo').value=E.memo;memoStat();renderPhr();stagger(document.querySelector('[data-screen=memo]'),'.tools,.phead,.phr>button,#memo,.row,h2,.kv')}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
@@ -1279,6 +1340,28 @@ $('branches').addEventListener('click',e=>{const b=e.target.closest('.branch');i
 $('go').onclick=toggle;$('plus').onclick=()=>adjust(60);$('minus').onclick=()=>adjust(-60);
 $('reset').onclick=()=>{E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun()};
 $('prev').onclick=()=>setStep(E.cur-1);$('done').onclick=complete;
+$('expNote').addEventListener('input',()=>{E.note=$('expNote').value;save();fitNote()});
+addEventListener('resize',fitNote);document.fonts?.ready?.then(fitNote);
+/* RUN の工程をドラッグ／↑↓キーで入れ替え */
+const sd={i:null,t:null,after:false,y:0,moved:false,timer:0};
+function sdMark(){for(const x of $('steps').querySelectorAll('.dropA,.dropB'))x.classList.remove('dropA','dropB');sd.t=null;
+  let best=null,dist=1e9;for(const li of $('steps').querySelectorAll('.sr')){const r=li.getBoundingClientRect(),d=sd.y<r.top?r.top-sd.y:sd.y>r.bottom?sd.y-r.bottom:0;if(d<dist){dist=d;best=[li,r]}}
+  if(!best)return;const[li,r]=best,k=+li.querySelector('.sh').dataset.h;if(k===sd.i)return;sd.t=k;sd.after=sd.y>r.top+r.height/2;li.classList.add(sd.after?'dropA':'dropB')}
+function sdScroll(){const u=$('steps'),own=u.scrollHeight>u.clientHeight+1&&getComputedStyle(u).overflowY==='auto',r=u.getBoundingClientRect();
+  const top=own?r.top:document.querySelector('.side .hrow').getBoundingClientRect().bottom,bot=own?r.bottom:innerHeight,v=sd.y<top+36?-10:sd.y>bot-36?10:0;
+  if(v){own?u.scrollTop+=v:scrollBy(0,v);sdMark()}}
+function sdEnd(ok){if(sd.i===null)return;clearInterval(sd.timer);const{i,t,after,moved}=sd;sd.i=null;
+  for(const x of $('steps').querySelectorAll('.lift,.dropA,.dropB'))x.classList.remove('lift','dropA','dropB');if(ok&&moved&&t!==null)moveStep(i,t,after)}
+$('steps').addEventListener('pointerdown',e=>{const h=e.target.closest('.sh');if(!h||e.button>0||sd.i!==null)return;h.setPointerCapture(e.pointerId);
+  sd.i=+h.dataset.h;sd.t=null;sd.y=sd.y0=e.clientY;sd.moved=false});
+$('steps').addEventListener('pointermove',e=>{if(sd.i===null)return;sd.y=e.clientY;
+  if(!sd.moved){if(Math.abs(sd.y-sd.y0)<5)return;sd.moved=true;e.target.closest('.sr')?.classList.add('lift');sd.timer=setInterval(sdScroll,16)}sdMark()});
+$('steps').addEventListener('pointerup',()=>sdEnd(true));$('steps').addEventListener('pointercancel',()=>sdEnd(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')sdEnd(false)});
+$('steps').addEventListener('keydown',e=>{const h=e.target.closest('.sh'),d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!h||!d||e.altKey)return;e.preventDefault();
+  const i=+h.dataset.h,t=i+d;if(!R.steps[t])return;const same=R.steps[i].path.join('\n')===R.steps[t].path.join('\n');
+  /* 段階・Phase の境目では、まず隣の Phase へ入る */
+  const n=moveStep(i,t,same?d>0:d<0);if(n!==false){const x=$('steps').querySelector(`.sh[data-h="${n}"]`);x.focus({preventScroll:true});x.scrollIntoView({block:'nearest'})}});
 $('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)setStep(+b.dataset.i)};
 let tSnap=false;
 $('routeText').addEventListener('focus',()=>{tSnap=false});
