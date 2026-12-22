@@ -157,6 +157,10 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
  .side .c-prog{order:-1}.side .c-clock{order:-2}
  .side .c-clock .big{font-size:26px}
  .side #noteBody{max-height:22dvh;overflow:auto}
+ .side .c-next{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+ .side .c-next .v{font-size:16px;margin:0}.side .c-next .nnote{flex-basis:100%;margin-top:0}
+ .side .card.note .nl{display:inline;margin-right:8px;letter-spacing:.1em}
+ .side .steps{padding-top:2px}
 }
 @media (min-width:761px) and (max-height:820px){
  .side .cards{gap:7px}.side .card{padding:6px 12px}.side .c-clock .big{font-size:22px}.side .card .v{font-size:16px;margin:0}
@@ -172,18 +176,25 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .xnote[hidden]{display:none}
 .bx-note{font-size:12px;line-height:1.5;color:var(--fg);opacity:.85;border-left:2px solid var(--accent);padding-left:8px;overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 /* RUN の工程の入れ替え */
-.sr{display:flex;align-items:stretch;position:relative}
+.sr{display:flex;align-items:stretch;position:relative;margin-bottom:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);transition:border-color .15s,box-shadow .15s}
+.sr:hover{border-color:#3a3a44}
 .sr>button{flex:1;min-width:0}
-.ck{flex:none;width:38px;display:grid;place-items:center;border-top:1px solid var(--line);cursor:pointer}
+.sr.is-now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.sr.is-fin{opacity:.6}
+.ck{flex:none;width:44px;display:grid;place-items:center;cursor:pointer}
 .ck::before{content:"";width:18px;height:18px;border:1px solid #6a6a76;border-radius:4px;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;box-sizing:border-box}
 .ck:hover::before{border-color:var(--hi)}
 .ck[aria-checked=true]::before{content:"✓";background:#7d1226;border-color:#7d1226}
 .addstep.to{margin-left:auto;letter-spacing:.04em;color:var(--fg)}
-.sh{flex:none;width:40px;display:grid;place-items:center;border-top:1px solid var(--line);color:#6a6a76;font-size:14px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sh{flex:none;width:36px;display:grid;place-items:center;border-radius:5px 0 0 5px;color:#6a6a76;font-size:14px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sh:hover,.sh:focus-visible{color:var(--fg);background:#15151a}
-.sr.lift{opacity:.4;background:var(--soft)}
-.sr.dropB::before,.sr.dropA::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--hi);border-radius:2px;z-index:1;pointer-events:none}
-.sr.dropB::before{top:-1px}.sr.dropA::after{bottom:-2px}
+.sr.lift{opacity:.25}
+.sr.dropB::before,.sr.dropA::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--hi);border-radius:2px;box-shadow:0 0 10px var(--hi);z-index:1;pointer-events:none}
+.sr.dropB::before{top:-7px}.sr.dropA::after{bottom:-7px}
+.sghost{position:fixed;z-index:40;pointer-events:none;transform:rotate(-1.5deg)}
+.sghost .ck{display:none}
+.sghost .sr{margin:0;opacity:1;border-color:var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.7)}
+body.sorting{cursor:grabbing}
 .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
 .dial circle{fill:none;stroke-width:3}
 .dial .track{stroke:var(--line)}
@@ -208,14 +219,17 @@ body:has([data-screen=board]:not([hidden])) main{max-width:1440px}
 .segs i{flex:1;height:6px;background:var(--line);border-radius:1px}
 .segs i.d{background:#5a1020}.segs i.c{background:var(--hi)}
 .steps{list-style:none;margin:0;padding:0}
-.steps .stage{font-size:11px;letter-spacing:.25em;color:var(--muted);padding:12px 0 4px}
-.steps button{width:100%;display:grid;grid-template-columns:22px 1fr auto;gap:8px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:8px 2px;min-height:40px}
-.steps button .n{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}
-.steps button .d{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.steps button.done{color:var(--muted);text-decoration:line-through}
-.steps button.cur{color:var(--hi)}
-.steps button.cur .n::before{content:"▸"}
-.steps button .ph{display:block;font-size:12px;color:var(--muted);text-decoration:none}
+.steps .stage{font-size:11px;letter-spacing:.15em;color:var(--muted);padding:8px 2px 6px}
+.steps .stage b{color:var(--hi);font-weight:400}
+.steps button{display:grid;grid-template-columns:auto auto 1fr;gap:3px 8px;align-items:center;text-align:left;border:0;border-radius:0;background:none;padding:8px 4px;min-height:54px}
+.steps button>span:nth-child(2){grid-column:1/-1;grid-row:1;font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.steps button .n,.steps button .d,.steps button .nowb{grid-row:2;font-size:12px;font-variant-numeric:tabular-nums}
+.steps button .n{color:var(--muted)}
+.steps button .d{color:var(--hi);border:1px solid var(--soft);border-radius:10px;padding:0 8px;line-height:1.6}
+.steps button .d.man{color:var(--muted);border-color:var(--line)}
+.steps button .nowb{color:var(--hi);font-weight:700;font-size:10px;letter-spacing:.2em}
+.steps button.done>span:nth-child(2){text-decoration:line-through}
+.steps button .nt{grid-column:1/-1;grid-row:3;font-size:12px;color:#e9b44c;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---- ROUTE ---- */
 .route{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
@@ -982,9 +996,10 @@ function renderRun(){
   const left=leftSec(E,R,E.doneIx.includes(E.cur)&&!E.endAt?0:remain());
   $('progText').textContent=n?`Step ${E.cur+1} / ${n} · 完了 ${E.doneIx.length} · 残り目安 ${fmtD(Math.round(left/60)*60)||'—'}`:'';
   let last='';
-  $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.slice(0,-1).map(short).join(' → ');let h='';
-    if(g!==last){h=`<li class="stage">${esc(g||'ROUTE')}</li>`;last=g}
-    return h+`<li class="sr"><span class="ck" role="checkbox" tabindex="0" data-c="${i}" aria-checked="${E.doneIx.includes(i)}" aria-label="${esc(s.title)} を完了にする" title="完了／未完了"></span><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span></li>`}).join('');
+  $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.map(short).join(' → ');let h='';
+    if(g!==last){const a=g.split(' → '),z=a.pop();h=`<li class="stage">${a.length?esc(a.join(' → '))+' → ':''}<b>${esc(z||'ROUTE')}</b></li>`;last=g}
+    const now=i===E.cur,done=E.doneIx.includes(i);
+    return h+`<li class="sr${now?' is-now':done?' is-fin':''}"><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span><button data-i="${i}" class="${now?'cur':done?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}</span><span class="d${s.sec?'':' man'}">${fmtD(s.sec)}</span>${now?'<span class="nowb">NOW</span>':''}${s.note?`<span class="nt sw" title="${esc(s.note)}">⚠ ${esc(first(s.note))}</span>`:''}</button><span class="ck" role="checkbox" tabindex="0" data-c="${i}" aria-checked="${done}" aria-label="${esc(s.title)} を完了にする" title="完了／未完了"></span></li>`}).join('');
   $('runTo').disabled=!R.steps.some((_,i)=>i<=E.cur&&!E.doneIx.includes(i));
   $('go').textContent=E.endAt?'PAUSE':'START';
   $('go').disabled=!st||!st.sec&&!E.endAt&&remain()<=0;
@@ -1383,12 +1398,15 @@ function sdMark(){for(const x of $('steps').querySelectorAll('.dropA,.dropB'))x.
 function sdScroll(){const u=$('steps'),own=u.scrollHeight>u.clientHeight+1&&getComputedStyle(u).overflowY==='auto',r=u.getBoundingClientRect();
   const top=own?r.top:document.querySelector('.side .hrow').getBoundingClientRect().bottom,bot=own?r.bottom:innerHeight,v=sd.y<top+36?-10:sd.y>bot-36?10:0;
   if(v){own?u.scrollTop+=v:scrollBy(0,v);sdMark()}}
-function sdEnd(ok){if(sd.i===null)return;clearInterval(sd.timer);const{i,t,after,moved}=sd;sd.i=null;
+function sdEnd(ok){if(sd.i===null)return;clearInterval(sd.timer);sd.ghost?.remove();sd.ghost=null;document.body.classList.remove('sorting');const{i,t,after,moved}=sd;sd.i=null;
   for(const x of $('steps').querySelectorAll('.lift,.dropA,.dropB'))x.classList.remove('lift','dropA','dropB');if(ok&&moved&&t!==null)moveStep(i,t,after)}
 $('steps').addEventListener('pointerdown',e=>{const h=e.target.closest('.sh');if(!h||e.button>0||sd.i!==null)return;h.setPointerCapture(e.pointerId);
   sd.i=+h.dataset.h;sd.t=null;sd.y=sd.y0=e.clientY;sd.moved=false});
 $('steps').addEventListener('pointermove',e=>{if(sd.i===null)return;sd.y=e.clientY;
-  if(!sd.moved){if(Math.abs(sd.y-sd.y0)<5)return;sd.moved=true;e.target.closest('.sr')?.classList.add('lift');sd.timer=setInterval(sdScroll,16)}sdMark()});
+  if(!sd.moved){if(Math.abs(sd.y-sd.y0)<5)return;sd.moved=true;const li=e.target.closest('.sr'),r=li.getBoundingClientRect(),g=sd.ghost=document.createElement('ul');
+    g.className='steps sghost';g.setAttribute('aria-hidden','true');g.style.width=Math.min(230,r.width*.62)+'px';g.append(li.cloneNode(true));document.body.append(g);
+    li.classList.add('lift');document.body.classList.add('sorting');sd.timer=setInterval(sdScroll,16)}
+  sd.ghost.style.left=Math.min(e.clientX+22,innerWidth-sd.ghost.offsetWidth-8)+'px';sd.ghost.style.top=(e.clientY-24)+'px';sdMark()});
 $('steps').addEventListener('pointerup',()=>sdEnd(true));$('steps').addEventListener('pointercancel',()=>sdEnd(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')sdEnd(false)});
 $('steps').addEventListener('keydown',e=>{const h=e.target.closest('.sh'),d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!h||!d||e.altKey)return;e.preventDefault();
