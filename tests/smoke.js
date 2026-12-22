@@ -32,7 +32,9 @@ const SAMPLE=`Route A: Boc-amino alcohol
 const KEY='amadeus-synthesis-v1';
 // 初期データは一度ページを開いて書き込み、いったん離れてから試験を始める
 // （addInitScript で入れると、ページ生成直後の localStorage が空に見えることがあり、読み直しのたびに保存を上書きしてしまう）
-const seedPg=async(pg,st)=>{await pg.goto(url+'#seed');await pg.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,typeof st==='string'?st:JSON.stringify(st)]);await pg.goto('about:blank')};
+const seedPg=async(pg,st)=>{await pg.goto(url+'#seed');await pg.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,typeof st==='string'?st:JSON.stringify(st)]);await pg.goto('about:blank');
+  // 入ったことを別の読み込みで確かめる。欠けていたら黙ってやり直さず知らせる
+  await pg.goto(url+'#seed');const n=await pg.evaluate(k=>(localStorage.getItem(k)||'').length,KEY);if(!n)console.log('NOTE 初期データが次の読み込みで見えない');await pg.goto('about:blank')};
 const SEEDED={v:2,exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:''}],active:'e1'};
 const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')));
 (async()=>{
@@ -109,7 +111,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   for(const [w,h,font] of [[1229,577,''],[1536,730,''],[1229,577,'"DejaVu Sans",Verdana,sans-serif'],[390,844,'"DejaVu Sans",Verdana,sans-serif']]){
     const q=await b.newPage({viewport:{width:w,height:h}});await q.goto(url+'#run');await q.waitForTimeout(2300);
     if(font)await q.addStyleTag({content:`.dial .time{font-family:${font}!important;font-weight:400!important}`});
-    await q.evaluate(()=>document.querySelector('#steps button[data-i="4"]').click());await q.waitForTimeout(200); // 2:00:00 の工程
+    await q.evaluate(k=>{const b=document.querySelector('#steps button[data-i="4"]');if(!b)throw Error('工程が出ていない 保存='+(localStorage.getItem(k)||'').length+' 工程='+document.querySelectorAll('#steps button').length+' '+location.hash);b.click()},KEY);await q.waitForTimeout(200); // 2:00:00 の工程
     const m=await q.evaluate(()=>{const t=document.getElementById('time').getBoundingClientRect(),c=document.getElementById('ring').getBoundingClientRect(),d=document.getElementById('dial').getBoundingClientRect();
       return{tw:t.width,inner:c.width*0.8,dx:Math.abs(t.left+t.width/2-(d.left+d.width/2))}});
     ok(m.tw<=m.inner&&m.dx<2,`${w}x${h}${font?' 広い書体':''} 時間の数字が輪の内側の中央に収まる（${Math.round(m.tw)}/${Math.round(m.inner)}px）`);await q.close()}
@@ -483,13 +485,39 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.reload();await q.waitForTimeout(2300);ok((await q.inputValue('#expNote'))===v,`実験メモ ${w}px：再読込後も残る`);
     await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(300);ok((await q.textContent('#board .bx-note')).startsWith('SM 1.2 g')&&await q.isHidden('#xNote'),`実験メモ ${w}px：BOARD のカードに出る`);
     ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`実験メモ ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  // FLOW：条件分岐
+  for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`FLOW ${w}px：`;
+    const RT='Route A\n  Stage 1\n    Reaction\n      Dissolve SM in EtOH | 10\n      Cool | 5';
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RT,draft:RT,cur:0,doneIx:[1],remain:300,endAt:null,memo:''}]});
+    await q.goto(url+'#run');await q.waitForTimeout(2300);const ex=()=>q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps.find(e=>e.id===d.active)});
+    await q.click('#flLink');await q.waitForTimeout(300);await q.click('[data-f0="cur"]');ok((await q.textContent('.fn')).includes('Dissolve SM in EtOH'),T+'今の工程から始められる');
+    const add=async(no,c,t,d)=>{await q.locator('.fp').nth(no).click();if(c)await q.click(`[data-fc="${c}"]`);await q.click('#flT');await q.keyboard.type(t);if(d)await q.fill('#flD',d);await q.click('[data-fl=ok]')};
+    await add(0,'溶けたら','Add NaBH4 at 0;c','15');await add(0,'溶けなかったら','Warm to 40;c','10');
+    let f=(await ex()).flow;ok(f[0].k.map(n=>n.c).join()==='溶けたら,溶けなかったら'&&f[0].k[0].t==='Add NaBH4 at 0 ℃'&&f[0].k[1].d===600,T+'2つの条件に分かれ、;c も置き換わる');
+    await add(1,'','Stir at rt','30');
+    await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('[data-fl=jump]');await q.selectOption('#flJ',f[0].id);await q.fill('#flC','溶けるまで');await q.click('[data-fl=ok]');
+    ok((await q.textContent('.jump')).replace(/\s+/g,' ').includes('↩ 戻る 1 Dissolve'),T+'前の操作へ戻る矢印');
+    const geo=await q.evaluate(()=>{const r=s=>[...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect()),n=r('.fn'),l=r('.fl'),a=[...n,...l],hit=(x,y)=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1;let bad=0;a.forEach((x,i)=>a.slice(i+1).forEach(y=>{if(hit(x,y))bad++}));const by=t=>[...document.querySelectorAll('.fn')].find(e=>e.textContent.includes(t)).getBoundingClientRect();
+      return{bad,paths:document.querySelectorAll('#fc>svg>path').length,n:n.length,right:by('Add NaBH4').left>by('Dissolve').right,below:by('Add NaBH4').top>by('Dissolve').bottom,wide:document.documentElement.scrollWidth}});
+    ok(!geo.bad&&geo.paths===geo.n-1&&(w>760?geo.right:geo.below)&&geo.wide<=w,T+'重ならずに並び、矢印がつながる '+JSON.stringify(geo));
+    if(process.env.SHOT){await q.waitForTimeout(2700);await q.screenshot({path:process.env.SHOT+`/as-flow-${w}.png`})}
+    await q.locator('.fn',{hasText:'Add NaBH4'}).click();if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-flow-sheet-${w}.png`});await q.click('#flRun');let e=await ex();
+    ok(e.route.split('\n').slice(3).map(x=>x.trim()).join('/')==='Dissolve SM in EtOH | 10/Add NaBH4 at 0 ℃ | 15/Stir at rt | 30/Cool | 5'&&e.draft===e.route&&e.cur===0&&e.remain===300&&e.doneIx.join()==='3',T+'決まった枝が今の工程の次に順に入り、進み具合はそのまま '+JSON.stringify([e.cur,e.remain,e.doneIx]));
+    ok((await q.$$eval('.fn.in',x=>x.length))===2,T+'RUN に入れた印');
+    await q.locator('.fn:not(.jump)',{hasText:'Dissolve'}).click();await q.click('[data-fl=del]');ok(await q.isVisible('#flSheet'),T+'枝のある操作の削除は二度押し');await q.click('[data-fl=del]');ok(!(await ex()).flow.length,T+'枝ごと削除');
+    await q.click('#flUndo');ok((await ex()).flow[0].k.length===2,T+'UNDO で戻る');
+    await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('[data-fl=ins]');await q.fill('#flT','Add EtOH');await q.click('[data-fl=ok]');f=(await ex()).flow[0].k[1];ok(f.t==='Add EtOH'&&f.c==='溶けなかったら'&&f.k[0].t==='Warm to 40 ℃'&&!f.k[0].c,T+'前に挿入しても条件は矢印に残る');
+    await q.locator('.fp').nth(0).click();await q.keyboard.press('Escape');ok((await ex()).flow[0].k.length===2,T+'何も書かずに閉じた操作は残らない');
+    await q.reload();await q.waitForTimeout(2300);ok((await q.$$eval('.fn',x=>x.length))===6&&(await q.textContent('#flLink')).includes('5'),T+'再読込後も残る');
+    await q.click('#exps #exAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.click('#flLink');await q.waitForTimeout(200);ok(await q.isVisible('.flempty'),T+'実験ごとに独立');
+    ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // 通信の遮断と入力欄の大きさ
   job(async()=>{const q=await b.newPage({viewport:{width:390,height:844}});let out=0;await q.route('https://example.com/**',r=>{out++;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'x'})});await q.goto(url);await q.waitForTimeout(2300);
     const blocked=await q.evaluate(()=>fetch('https://example.com/x').then(()=>false,()=>true));ok(blocked&&!out,'CSP：外部への通信はブラウザが止める');
     const small=await q.evaluate(()=>{const bad=new Set;for(const sh of document.styleSheets)for(const r of [...sh.cssRules].flatMap(r=>r.cssRules?.length?[...r.cssRules]:[r]))if(/(^|[\s,.>])(input|textarea|select)\b|#(expNote|shN|adN)\b/.test(r.selectorText||'')&&parseFloat(r.style.fontSize)<16)bad.add(r.selectorText);for(const e of document.querySelectorAll('input:not([type=checkbox]):not([type=file]),textarea,select'))if(parseFloat(getComputedStyle(e).fontSize)<16)bad.add('#'+e.id);return [...bad]});
     ok(!small.length,'入力欄はすべて16px以上 '+small.join(' / '));await q.close()});
   const guard=async f=>{try{await f()}catch(e){ok(false,'試験が途中で止まった：'+e.message.split('\n')[0]+' '+(e.stack.match(/smoke\.js:\d+/)||''))}};
-  await Promise.all([0,1,2].map(async()=>{while(jobs.length)await guard(jobs.shift())}));
+  await Promise.all(Array.from({length:Math.max(3,Math.min(6,require("os").cpus().length))}).map(async()=>{while(jobs.length)await guard(jobs.shift())}));
   for(const f of solos)await guard(f);
   await b.close();
   console.log(fail?`${fail} 件失敗`:'全項目合格');process.exit(fail?1:0);
