@@ -250,6 +250,29 @@ h2.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .addstep:hover{border-color:var(--accent)}
 #adWhere{margin-top:4px}#adWhere button{letter-spacing:.04em}
 .symhint code{color:var(--fg)}
+/* 注意・メモ */
+.card2 .hd{grid-row:1/span 3}.card2>:not(.hd){grid-column:2}
+.card2 .nt{grid-column:2;font-size:12px;color:#e9b44c;line-height:1.4;overflow-wrap:anywhere;margin-top:2px}
+.gnw,.vnw{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px}
+.col>.gnw{margin:0;padding:6px 8px;border-bottom:1px solid #16161b}
+.vnw{flex:1 1 100%;margin:2px 0 4px 34px}
+.g>.vnw{margin-left:70px}
+@media (max-width:520px){.vnw,.g>.vnw{margin-left:0}}
+.nlab{flex:none;font-size:10px;letter-spacing:.2em;color:#e9b44c;padding-top:9px;white-space:nowrap}
+textarea.gn,textarea.vn,#shN,#adN{flex:1;min-height:36px;resize:vertical;font-size:14px;line-height:1.5;padding:6px 10px;border-color:#3a3220;background:#0e0c08;overflow:hidden}
+#shN,#adN{width:100%;box-sizing:border-box}
+textarea.gn:focus,textarea.vn:focus,#shN:focus,#adN:focus{border-color:#e9b44c;outline:none}
+.tree .tn{display:block;font-size:12px;color:#e9b44c;margin-left:4px}
+.card.note{border-color:#5a4520;background:#0e0c08}
+.card.note .k{color:#e9b44c}
+.card.note .nv{font-size:16px;font-weight:600;line-height:1.5;overflow-wrap:anywhere;margin:4px 0 2px}
+.card.note .nc{font-size:13px;color:var(--fg);opacity:.85;line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
+.card.note .nl{display:block;font-size:10px;letter-spacing:.2em;color:#b89a5a}
+.nnote{color:#e9b44c!important;margin-top:4px}
+.steps .sw{color:#e9b44c;font-size:12px}
+.bnote{font-size:12px;color:#e9b44c;overflow-wrap:anywhere;margin-top:2px}
+.dial .nflag{min-height:0;margin-top:6px;padding:2px 10px;font-size:10px;letter-spacing:.2em;color:#e9b44c;border:1px solid #5a4520;border-radius:10px;background:transparent}
+.dial .nflag:hover{border-color:#e9b44c}
 .sheet .mv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}.sheet .mv button{white-space:nowrap;font-size:14px;padding:6px 4px}
 .sheet .ft{display:flex;gap:8px;margin-top:14px}.sheet .ft .primary{flex:1}
 /* ---- ROUTE：VISUAL エディタ ---- */
@@ -457,6 +480,7 @@ button:not(.branch):active{transform:scale(.96)}
       <span class="lbl" id="dialLbl">REMAINING</span>
       <span class="time" id="time" role="timer" aria-live="off">00:00</span>
       <span class="step" id="stepName"></span>
+      <button class="nflag" id="nFlag" hidden aria-label="この工程の注意を見る">⚠ NOTE</button>
      </div>
     </div>
     <div class="ctl">
@@ -474,10 +498,15 @@ button:not(.branch):active{transform:scale(.96)}
      <div class="big" id="clockBig">--:--:--</div>
      <div class="m" id="eta"></div>
     </div>
+    <div class="card note" id="noteCard" hidden aria-live="polite">
+     <div class="k">⚠ NOTE</div>
+     <div id="noteBody"></div>
+    </div>
     <div class="card">
      <div class="k">NEXT</div>
      <div class="v" id="nextName"></div>
      <div class="m" id="nextMeta"></div>
+     <div class="m nnote" id="nextNote" hidden></div>
     </div>
     <div class="card">
      <div class="k">PROGRESS</div>
@@ -495,7 +524,7 @@ button:not(.branch):active{transform:scale(.96)}
   <p class="muted small symhint" id="symHint">記号は MEMO と同じく打つだけで変わる：<code>-&gt;</code> → ・ <code>&lt;-</code> ← ・ <code>;c</code> ℃（<code>25;c</code> → 25 ℃）・ <code>;u</code> ↑ ・ <code>;d</code> ↓ ・ <code>;x</code> ×</p>
   <div class="seg" role="group" aria-label="編集方法"><button id="modeCard" aria-pressed="true">CARDS</button><button id="modeVis" aria-pressed="false">LIST</button><button id="modeTxt" aria-pressed="false">TEXT</button></div>
   <div id="card">
-   <p class="muted small">段階ごとに Phase を横に並べ、工程をカードで置く。カードをタップして編集、<b>⋮⋮</b> をつかんでドラッグすると別の Phase へも移せる。</p>
+   <p class="muted small">段階ごとに Phase を横に並べ、工程をカードで置く。カードをタップして編集、<b>⋮⋮</b> をつかんでドラッグすると別の Phase へも移せる。注意・メモは、工程ならカードを開いて <b>⚠ NOTE</b>、段階・Phase・ルートなら <b>⋯</b> → <b>!</b>。</p>
    <div class="cv" id="cv"></div>
   </div>
   <div id="vis" hidden>
@@ -504,7 +533,7 @@ button:not(.branch):active{transform:scale(.96)}
    <div class="ve" id="ve"></div>
   </div>
   <div id="txt" hidden>
-   <p class="muted small">字下げ（空白2つ）で階層を作る。<code>|</code> の後ろに時間を書いた行が工程になる（<code>5</code>＝5分、<code>90s</code>、<code>1h30m</code>）。時間のない末端の行は手動で進める工程、末尾が <code>:</code> の行は中身が空の工程群。</p>
+   <p class="muted small">字下げ（空白2つ）で階層を作る。<code>|</code> の後ろに時間を書いた行が工程になる（<code>5</code>＝5分、<code>90s</code>、<code>1h30m</code>）。時間のない末端の行は手動で進める工程、末尾が <code>:</code> の行は中身が空の工程群。<code>! </code> で始まる行は、その上の工程・段階・Phase への注意メモ（1段深く字下げ）。</p>
    <div class="route">
     <div>
      <textarea id="routeText" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="合成ルート"></textarea>
@@ -591,6 +620,8 @@ button:not(.branch):active{transform:scale(.96)}
     <label class="f" for="shD">TIME</label>
     <input id="shD" placeholder="manual（30 / 1h30m / 90s）" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="chips" id="shChips"></div>
+    <label class="f" for="shN">⚠ NOTE</label>
+    <textarea id="shN" rows="2" placeholder="注意・メモ（任意）例：発熱注意。内温 5 ℃ 以下を保つ" autocapitalize="off" autocorrect="off" spellcheck="true" lang="en"></textarea>
     <div class="mv">
      <button data-sh="up" aria-label="上へ">↑</button><button data-sh="down" aria-label="下へ">↓</button>
      <button data-sh="dup" aria-label="複製">⧉ COPY</button><button data-sh="del" class="danger" aria-label="削除">× DELETE</button>
@@ -606,6 +637,8 @@ button:not(.branch):active{transform:scale(.96)}
   <label class="f" for="adD">TIME</label>
   <input id="adD" placeholder="manual（30 / 1h30m / 90s）" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div class="chips" id="adChips"></div>
+  <label class="f" for="adN">⚠ NOTE</label>
+  <textarea id="adN" rows="1" placeholder="注意・メモ（任意）" autocapitalize="off" autocorrect="off" spellcheck="true" lang="en"></textarea>
   <label class="f">WHERE</label>
   <div class="seg" role="group" aria-label="追加する場所" id="adWhere"><button data-w="next" aria-pressed="true">今の工程の次</button><button data-w="end" aria-pressed="false">ルートの最後</button></div>
   <p class="muted small" id="adInfo"></p>
@@ -692,16 +725,20 @@ function parseDur(s){
 function parse(text){
   const lines=text.replace(/\t/g,'  ').split('\n').map((l,i)=>({raw:l,i})).filter(o=>o.raw.trim());
   const nodes=lines.map(o=>{const ind=o.raw.match(/^ */)[0].length;let body=o.raw.trim(),dur=null,bad=false;
+    if(body[0]==='!')return{ind,note:body.slice(1).trim(),line:o.i+1};
     const p=body.lastIndexOf('|');if(p>=0){dur=parseDur(body.slice(p+1));if(isNaN(dur)){bad=true;dur=0}body=body.slice(0,p).trim()}
     let grp=false;if(dur===null&&/:$/.test(body)){grp=true;body=body.slice(0,-1).trim()}
     return{ind,title:body,dur,bad,grp,line:o.i+1,kids:[]}});
   const root={ind:-1,kids:[]},stack=[root];
-  for(const n of nodes){while(stack.length>1&&stack[stack.length-1].ind>=n.ind)stack.pop();stack[stack.length-1].kids.push(n);stack.push(n)}
+  for(const n of nodes){while(stack.length>1&&stack[stack.length-1].ind>=n.ind)stack.pop();
+    if(n.note!==undefined){const o=stack[stack.length-1];if(n.note)(o.notes||(o.notes=[])).push(n.note);continue}
+    stack[stack.length-1].kids.push(n);stack.push(n)}
   const steps=[],errs=[];
-  (function walk(list,path){for(const n of list){if(n.bad)errs.push(`${n.line}行目：時間を読めません`);
-    if(n.dur!==null||!n.kids.length&&!n.grp)steps.push({title:n.title,sec:n.dur||0,path:path.slice(),line:n.line});
-    if(n.kids.length)walk(n.kids,path.concat(n.title))}})(root.kids,[]);
-  return{tree:root.kids,steps,errs};
+  const LV=['ROUTE','STAGE','PHASE'];
+  (function walk(list,path,ctx){for(const n of list){if(n.bad)errs.push(`${n.line}行目：時間を読めません`);const note=(n.notes||[]).join('\n');
+    if(n.dur!==null||!n.kids.length&&!n.grp)steps.push({title:n.title,sec:n.dur||0,path:path.slice(),line:n.line,note,ctx});
+    if(n.kids.length)walk(n.kids,path.concat(n.title),note?ctx.concat({lv:LV[path.length]||'GROUP',t:n.title,note}):ctx)}})(root.kids,[],root.notes?[{lv:'ROUTE',t:'',note:root.notes.join('\n')}]:[]);
+  return{tree:root.kids,steps,errs,notes:root.notes||[]};
 }
 let R=parse(E.route);if(E.cur>=R.steps.length)E.cur=0;
 
@@ -755,7 +792,7 @@ function renderBoard(){const box=$('board');if(!box)return;
     return`<article class="bx${d.x.cls?' s-'+d.x.cls:''}${e===E?' s-on':''}" data-ex="${e.id}" data-k="${esc(bxKey(e,d))}" aria-label="${esc(e.name)}">
     <header><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="badge">${d.badge}</span></header>
     ${d.n?`<div class="bx-main"><div class="mini"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="prog" cx="50" cy="50" r="44" pathLength="1000" stroke-dasharray="1000" style="stroke-dashoffset:${d.off}"/></svg><span class="mt">${d.time}</span></div>
-     <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>
+     <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
     <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
     <div class="bx-meta">${d.meta}</div>
@@ -772,24 +809,24 @@ $('board').addEventListener('click',e=>{if(e.target.closest('#bdAdd')){addExp();
   const nc=$('board').querySelector(`.bx[data-ex="${ex.id}"]`);pulse(nc,b.dataset.bx==='done'?'glowing':'nudge',900);nc?.querySelector(`[data-bx="${b.dataset.bx}"]`)?.focus({preventScroll:true})});
 /* ---------- RUN から工程を追加 ---------- */
 let adWhere='next';
-function stepLine(t,d,ind){return ind+(clean(t)||'New step')+(d?' | '+durText(d):'')}
-function insertStep(src,t,d,where,cur){const p=parse(src),st=p.steps;
-  if(!st.length){const base=(E.name||'Route A').replace(/:$/,'');return{text:(src.trim()?src.replace(/\s+$/,'')+'\n':'')+`${base}\n  Stage 1\n    Reaction\n${stepLine(t,d,'      ')}`,idx:0}}
+function stepLine(t,d,ind,note){return ind+(clean(t)||'New step')+(d?' | '+durText(d):'')+noteLines(note,ind+'  ')}
+function insertStep(src,t,d,where,cur,note){const p=parse(src),st=p.steps;
+  if(!st.length){const base=(E.name||'Route A').replace(/:$/,'');return{text:(src.trim()?src.replace(/\s+$/,'')+'\n':'')+`${base}\n  Stage 1\n    Reaction\n${stepLine(t,d,'      ',note)}`,idx:0}}
   const ref=where==='end'?st[st.length-1]:st[Math.min(cur,st.length-1)],lines=src.split('\n');
   const ind=lines[ref.line-1].match(/^\s*/)[0].replace(/\t/g,'  ');let at=ref.line;
   while(at<lines.length&&(!lines[at].trim()||lines[at].replace(/\t/g,'  ').match(/^ */)[0].length>ind.length))at++;
   while(at>ref.line&&!lines[at-1].trim())at--;
-  lines.splice(at,0,stepLine(t,d,ind));return{text:lines.join('\n'),idx:where==='end'?st.length:Math.min(cur,st.length-1)+1}}
+  lines.splice(at,0,stepLine(t,d,ind,note));return{text:lines.join('\n'),idx:where==='end'?st.length:Math.min(cur,st.length-1)+1}}
 function drawAdChips(d){$('adChips').innerHTML=QUICK.map(x=>`<button data-q="${x}" aria-pressed="${(d||0)===x}">${x?fmtD(x):'manual'}</button>`).join('')}
 function setAdWhere(w){adWhere=w;for(const b of $('adWhere').children)b.setAttribute('aria-pressed',b.dataset.w===w);
   const st=R.steps[E.cur];$('adInfo').textContent=!R.steps.length?`${E.name} のルートを作って最初の工程にします。`:w==='next'?`「${st.title}」の次に入ります（同じ Phase）。`:`「${R.steps[R.steps.length-1].title}」の後に入ります。`}
 function openAdd(){const seen=new Set(COMMON.map(c=>c[0]));$('stepList').innerHTML=COMMON.map(c=>`<option value="${esc(c[0])}">`).join('')+R.steps.filter(s=>!seen.has(s.title)&&seen.add(s.title)).map(s=>`<option value="${esc(s.title)}">`).join('');
-  $('adLoc').innerHTML=`ADD STEP · <b>${esc(E.name)}</b>`;$('adT').value='';$('adD').value='';drawAdChips(0);setAdWhere(R.steps.length?'next':'end');
+  $('adLoc').innerHTML=`ADD STEP · <b>${esc(E.name)}</b>`;$('adT').value='';$('adD').value='';$('adN').value='';fitTA($('adN'));drawAdChips(0);setAdWhere(R.steps.length?'next':'end');
   $('adWhere').hidden=!R.steps.length;$('addSheet').hidden=false;$('adT').focus()}
 function closeAdd(){$('addSheet').hidden=true;$('runAdd').focus({preventScroll:true})}
 function commitAdd(){const t=clean($('adT').value);if(!t){$('adT').focus();toast('工程名を入れてください');return}
   const d=parseDur($('adD').value||'');if(isNaN(d)){$('adD').focus();toast('時間を読めません（30 / 1h30m / 90s）');return}
-  const same=E.draft===E.route,r=insertStep(E.route,t,d||0,adWhere,E.cur);
+  const same=E.draft===E.route,r=insertStep(E.route,t,d||0,adWhere,E.cur,$('adN').value);
   E.route=r.text;if(same)E.draft=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);
   if(R.steps.length&&r.idx<=E.cur)E.cur++;
   R=P(E);if(!R.steps[E.cur]){E.cur=0}if(R.steps.length===1){E.remain=R.steps[0].sec;E.endAt=null;E.fired=false}
@@ -800,6 +837,7 @@ $('runAdd').onclick=openAdd;
 $('adT').addEventListener('input',()=>{const c=COMMON.find(x=>x[0]===$('adT').value);if(c){$('adD').value=durText(c[1]);drawAdChips(c[1])}});
 $('adD').addEventListener('input',()=>{const d=parseDur($('adD').value||'');drawAdChips(isNaN(d)?-1:d)});
 $('adChips').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;$('adD').value=durText(+b.dataset.q);drawAdChips(+b.dataset.q)};
+$('adN').addEventListener('input',()=>fitTA($('adN')));
 $('adWhere').onclick=e=>{const b=e.target.closest('[data-w]');if(b)setAdWhere(b.dataset.w)};
 $('addSheet').addEventListener('click',e=>{if(e.target===$('addSheet')){closeAdd();return}const b=e.target.closest('[data-ad]');if(!b)return;b.dataset.ad==='ok'?commitAdd():closeAdd()});
 $('addSheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeAdd()}else if(e.key==='Enter'&&e.target.matches('input')&&!e.isComposing){e.preventDefault();if(e.target.id==='adT'&&$('adT').value&&!$('adD').value&&!COMMON.some(x=>x[0]===$('adT').value)){$('adD').focus();return}commitAdd()}});
@@ -843,7 +881,8 @@ function stagger(root,sel,hero){if(calm())return;const els=[...root.querySelecto
   clearTimeout(root._et);root._et=setTimeout(()=>{root.classList.remove('enter');els.forEach(e=>e.classList.remove('rv','hero'))},Math.min(els.length,15)*70+1900)}
 function pulse(el,cls,ms=1900){if(!el||calm())return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);clearTimeout(el['_p'+cls]);el['_p'+cls]=setTimeout(()=>el.classList.remove(cls),ms)}
 function setStep(i){const was=E.cur;E.cur=Math.max(0,Math.min(R.steps.length-1,i));E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun();
-  if(was!==E.cur&&!$('dial').closest('.screen').hidden){pulse($('dial'),'flare');pulse($('nextName').closest('.card'),'glowing');stagger($('crumb'),':scope>*')}}
+  if(was!==E.cur&&!$('dial').closest('.screen').hidden){pulse($('dial'),'flare');pulse($('nextName').closest('.card'),'glowing');if(step()?.note)pulse($('noteCard'),'nudge');stagger($('crumb'),':scope>*')}}
+$('nFlag').onclick=()=>{$('noteCard').scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'});pulse($('noteCard'),'glowing')};
 let actx=null;
 function beep(){if(!S.opt.beep||!actx)return;try{const t0=actx.currentTime;[0,.35,.7].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.3,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.25);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.3)})}catch(e){}}
 function toggle(){
@@ -872,13 +911,16 @@ function renderRun(){
   const nx=R.steps[E.cur+1];
   $('nextName').textContent=nx?nx.title:'— end of route —';
   $('nextMeta').textContent=nx?(fmtD(nx.sec)+(nx.path.join('/')!==st.path.join('/')?' · '+nx.path.slice(-2).map(short).join(' → '):'')):'';
+  $('nextNote').hidden=!nx?.note;$('nextNote').textContent=nx?.note?'⚠ '+nx.note.replace(/\n/g,' / '):'';
+  {const own=st?.note,ctx=st?.ctx||[];$('noteCard').hidden=!own&&!ctx.length;$('nFlag').hidden=!own&&!ctx.length;
+   $('noteBody').innerHTML=(own?`<div class="nv">${esc(own).replace(/\n/g,'<br>')}</div>`:'')+ctx.slice().reverse().map(c=>`<div class="nc"><span class="nl">${c.lv}${c.t?' · '+esc(short(c.t)):''}</span>${esc(c.note).replace(/\n/g,'<br>')}</div>`).join('')}
   $('segs').innerHTML=R.steps.map((_,i)=>`<i class="${i===E.cur?'c':E.doneIx.includes(i)?'d':''}"></i>`).join('');
   const left=R.steps.slice(E.cur).reduce((a,s,i)=>a+(i?s.sec:Math.max(0,remain())),0);
   $('progText').textContent=n?`Step ${E.cur+1} / ${n} · 完了 ${E.doneIx.length} · 残り目安 ${fmtD(Math.round(left/60)*60)||'—'}`:'';
   let last='';
   $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.slice(0,-1).map(short).join(' → ');let h='';
     if(g!==last){h=`<li class="stage">${esc(g||'ROUTE')}</li>`;last=g}
-    return h+`<li><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button></li>`}).join('');
+    return h+`<li><button data-i="${i}" class="${i===E.cur?'cur':E.doneIx.includes(i)?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}${s.note?`<span class="sw" title="${esc(s.note)}"> ⚠</span>`:''}<span class="ph">${esc(s.path[s.path.length-1]||'')}</span></span><span class="d">${s.sec?fmt(s.sec):'—'}</span></button></li>`}).join('');
   $('go').textContent=E.endAt?'PAUSE':'START';
   $('go').disabled=!st||!st.sec&&!E.endAt&&remain()<=0;
   $('prev').disabled=E.cur<=0;
@@ -910,10 +952,11 @@ let lastSec=-1;setInterval(()=>{if(E.endAt)tick();watchAll();const s=Math.floor(
 const COMMON=[['Dry flask under N2',600],['Cool to 0 ℃ in ice bath',600],['Cool to -78 ℃',900],['Add dropwise',300],['Add portionwise',600],['Stir at 0 ℃',1800],['Stir at rt',3600],['Warm to rt',600],['Heat to reflux',7200],['Stir overnight',43200],['Check by TLC',0],
  ['Quench with sat. NH4Cl',120],['Quench with water',120],['Separation: extract with EtOAc ×3',900],['Wash with brine',300],['Dry over Na2SO4, filter',900],['Filter through Celite',600],['Concentrate under reduced pressure',1200],['Flash column chromatography',2700],['Recrystallize',3600],['Dry under high vacuum',3600],['Take NMR',0]];
 const PHASES=['Setup','Reaction','Workup','Purification'];
-const toModel=list=>list.map(n=>{const g=n.dur===null&&(n.kids.length>0||n.grp);return g?{t:n.title,g:true,k:toModel(n.kids)}:{t:n.title,d:n.dur||0}});
+const toModel=list=>list.map(n=>{const g=n.dur===null&&(n.kids.length>0||n.grp),x=g?{t:n.title,g:true,k:toModel(n.kids)}:{t:n.title,d:n.dur||0};if(n.notes)x.n=n.notes.join('\n');return x});
+const noteLines=(t,ind)=>(t||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>'\n'+ind+'! '+x).join('');
 const durText=x=>!x?'':x%60?x+'s':x>=3600?Math.floor(x/3600)+'h'+(x%3600?Math.round(x%3600/60)+'m':''):String(x/60);
-const clean=t=>t.replace(/\|/g,'/').replace(/\s+/g,' ').trim();
-function serialize(list,ind=''){return list.map(n=>n.g?ind+(clean(n.t)||'Untitled').replace(/:$/,'')+(n.k.length?'':':')+(n.k.length?'\n'+serialize(n.k,ind+'  '):''):ind+(clean(n.t)||'New step')+(n.d?' | '+durText(n.d):'')).join('\n')}
+const clean=t=>t.replace(/\|/g,'/').replace(/\s+/g,' ').trim().replace(/^!+\s*/,'');
+function serialize(list,ind=''){return list.map(n=>n.g?ind+(clean(n.t)||'Untitled').replace(/:$/,'')+(n.k.length?'':':')+noteLines(n.n,ind+'  ')+(n.k.length?'\n'+serialize(n.k,ind+'  '):''):ind+(clean(n.t)||'New step')+(n.d?' | '+durText(n.d):'')+noteLines(n.n,ind+'  ')).join('\n')}
 let M=[],hist=[],shut=new Set();
 const getN=path=>{let list=M,n;for(const i of path.split('.').map(Number)){n=list[i];list=n?.k}return n};
 const parentOf=path=>{const a=path.split('.').map(Number),i=a.pop();return{list:a.length?getN(a.join('.')).k:M,i,ppath:a.join('.')}};
@@ -922,7 +965,11 @@ function snap(){hist.push(E.draft);if(hist.length>60)hist.shift();$('undo').disa
 let mode='card',animNext=false;
 const renderCur=()=>mode==='card'?renderCards():renderVE();
 function commit(rerender=true){E.draft=serialize(M);save();if(rerender)renderCur();else dockMsg()}
-function loadModel(){M=toModel(parse(E.draft).tree)}
+function loadModel(){const p=parse(E.draft);M=toModel(p.tree);if(p.notes.length&&M[0])M[0].n=[p.notes.join('\n'),M[0].n].filter(Boolean).join('\n')}
+const noteOpen=new Set();
+const first=t=>(t||'').split('\n')[0];
+function fitTA(el){if(!el)return;el.style.height='auto';el.style.height=el.scrollHeight+2+'px'}
+const gNote=(n,p,cls='gn')=>n.n||noteOpen.has(p)?`<div class="${cls}w"><span class="nlab">⚠ NOTE</span><textarea class="${cls}" data-p="${p}" rows="1" placeholder="注意・メモ（例：発熱注意、空気に不安定）" aria-label="${esc(n.t||'工程')} の注意・メモ" autocapitalize="off" autocorrect="off" spellcheck="true" lang="en">${esc(n.n||'')}</textarea></div>`:'';
 function dockMsg(p){p=p||parse(E.draft);const tot=p.steps.reduce((a,s)=>a+s.sec,0),dirty=E.draft!==E.route;
   const m=$('routeMsg');m.classList.toggle('dirty',dirty);
   m.textContent=(p.errs.length?p.errs.join(' / ')+' · ':'')+`${p.steps.length} steps · 合計 ${tot?fmtD(Math.round(tot/60)*60):'0 min'}`+(dirty?' · 未適用の変更あり':' · 適用済み');
@@ -930,17 +977,18 @@ function dockMsg(p){p=p||parse(E.draft);const tot=p.steps.reduce((a,s)=>a+s.sec,
 function renderVE(){
   let no=0;const live=E.draft===E.route;
   const lvl=d=>['ROUTE','STAGE','PHASE'][d]||'GROUP';
-  const ops=(p,g)=>`<span class="ops"><button data-op="up" data-p="${p}" aria-label="上へ">↑</button><button data-op="down" data-p="${p}" aria-label="下へ">↓</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
+  const ops=(p,g)=>`<span class="ops"><button data-op="note" data-p="${p}" aria-label="注意・メモを書く" title="注意・メモ">!</button><button data-op="up" data-p="${p}" aria-label="上へ">↑</button><button data-op="down" data-p="${p}" aria-label="下へ">↓</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
   const adds=(p,d)=>{const b=[`<button class="main" data-add="step" data-p="${p}">+ STEP</button>`];
     if(d===0)b.push(`<button data-add="stage" data-p="${p}">+ STAGE</button>`);
     else if(d===1)PHASES.forEach(x=>b.push(`<button data-add="phase" data-name="${x}" data-p="${p}">+ ${x}</button>`));
     else b.push(`<button data-add="group" data-p="${p}">+ GROUP</button>`);
     return`<div class="adds">${b.join('')}</div>`};
   const node=(n,p,d)=>{
-    if(n.g)return`<div class="g${shut.has(p)?' shut':''}" data-p="${p}"><div class="gh"><button class="tg" data-op="tog" data-p="${p}" aria-label="開閉">▾</button><span class="lv">${lvl(d)}</span><input class="ti" data-p="${p}" value="${esc(n.t)}" aria-label="${lvl(d)} の名前" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>${ops(p)}</div><div class="gk">${n.k.map((c,i)=>node(c,p+'.'+i,d+1)).join('')}${adds(p,d)}</div></div>`;
-    const i=no++;return`<div class="st${live&&i===E.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===E.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p)}</div>`};
+    if(n.g)return`<div class="g${shut.has(p)?' shut':''}" data-p="${p}"><div class="gh"><button class="tg" data-op="tog" data-p="${p}" aria-label="開閉">▾</button><span class="lv">${lvl(d)}</span><input class="ti" data-p="${p}" value="${esc(n.t)}" aria-label="${lvl(d)} の名前" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>${ops(p)}</div>${gNote(n,p,'vn')}<div class="gk">${n.k.map((c,i)=>node(c,p+'.'+i,d+1)).join('')}${adds(p,d)}</div></div>`;
+    const i=no++;return`<div class="st${live&&i===E.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===E.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p)}${gNote(n,p,'vn')}</div>`};
   const anim=animNext;animNext=false;
   $('ve').innerHTML=M.map((n,i)=>node(n,String(i),0)).join('')+`<div class="adds" style="padding-left:0"><button class="main" data-add="route">+ ROUTE</button></div>`;
+  $('ve').querySelectorAll('textarea.vn').forEach(fitTA);
   if(anim)stagger($('ve'),'.gh,.st');
   fillList();dockMsg();
 }
@@ -955,6 +1003,7 @@ function move(p,dir){const{list,i,ppath}=parentOf(p),n=list[i],j=i+dir;
   const base=(gp?gp+'.':'')+k;if(dir<0){tgt.k.push(n);shut.delete(base);return base+'.'+(tgt.k.length-1)}tgt.k.unshift(n);shut.delete(base);return base+'.0'}
 $('ve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;
   if(b.dataset.op==='tog'){shut.has(p)?shut.delete(p):shut.add(p);b.closest('.g').classList.toggle('shut');return}
+  if(b.dataset.op==='note'){noteOpen.add(p);renderVE();const t=document.querySelector(`#ve textarea.vn[data-p="${p}"]`);t?.focus();return}
   snap();let focus=null,sel='.ti';
   if(b.dataset.op==='up'||b.dataset.op==='down'){focus=move(p,b.dataset.op==='up'?-1:1);if(focus===null){hist.pop();toast('これ以上は動かせません');return}shut.clear();commit();
     const el=document.querySelector(`#ve [data-p="${focus}"] .ops [data-op="${b.dataset.op}"]`);el?.focus();return}
@@ -970,11 +1019,13 @@ $('ve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
       focus=p+'.'+(g.k.length-1);if(a==='phase')focus+='.0'}}
   commit();if(focus!==null)focusP(focus,sel)});
 let editing=null;
-$('ve').addEventListener('focusin',e=>{if(e.target.matches('input')&&editing!==e.target){editing=e.target;snap()}});
-$('ve').addEventListener('focusout',e=>{const t=e.target;if(!t.matches('input'))return;editing=null;
+$('ve').addEventListener('focusin',e=>{if(e.target.matches('input,textarea')&&editing!==e.target){editing=e.target;snap()}});
+$('ve').addEventListener('focusout',e=>{const t=e.target;if(!t.matches('input,textarea'))return;editing=null;
+  if(t.matches('textarea.vn')&&!t.value.trim()){noteOpen.delete(t.dataset.p);const n=getN(t.dataset.p);if(n){delete n.n;commit(false)}}
   if(hist.length&&hist[hist.length-1]===E.draft)hist.pop();
   if(t.classList.contains('du')){const n=getN(t.dataset.p);if(n&&!t.classList.contains('bad'))t.value=durText(n.d);dockMsg()}});
 $('ve').addEventListener('input',e=>{const t=e.target,n=getN(t.dataset.p);if(!n)return;
+  if(t.matches('textarea.vn')){n.n=t.value;fitTA(t);commit(false);return}
   if(t.classList.contains('ti')){n.t=t.value;
     const c=COMMON.find(x=>x[0]===t.value);const du=t.parentNode.querySelector('.du');
     if(c&&du&&!n.d&&c[1]){n.d=c[1];du.value=durText(c[1])}
@@ -991,25 +1042,26 @@ const QUICK=[300,600,900,1800,3600,7200,0];
 function renderCards(){
   let no=0;const live=E.draft===E.route;
   const tot=n=>`<span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>`;
-  const ops=(p,h)=>`<button class="more" data-op="more" aria-label="操作を表示" aria-expanded="false">⋯</button><span class="ops"><button data-op="up" data-p="${p}" aria-label="前へ">${h?'←':'↑'}</button><button data-op="down" data-p="${p}" aria-label="後へ">${h?'→':'↓'}</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
+  const ops=(p,h)=>`<button class="more" data-op="more" aria-label="操作を表示" aria-expanded="false">⋯</button><span class="ops"><button data-op="note" data-p="${p}" aria-label="注意・メモを書く" title="注意・メモ">!</button><button data-op="up" data-p="${p}" aria-label="前へ">${h?'←':'↑'}</button><button data-op="down" data-p="${p}" aria-label="後へ">${h?'→':'↓'}</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
   const card=(n,p)=>{const i=no++,now=live&&i===E.cur,done=live&&E.doneIx.includes(i);
-    return`<div class="card2${now?' now':''}${done?' done':''}" data-p="${p}" data-card tabindex="0" role="button" aria-label="${esc(n.t||'工程')} を編集"><span class="hd" data-drag="${p}" aria-hidden="true">⋮⋮</span><span class="t${n.t?'':' empty'}">${esc(n.t||'untitled step')}</span><span class="m"><span>${i+1}</span><span class="du${n.d?'':' man'}">${n.d?fmtD(n.d):'manual'}</span>${now?'<b>NOW</b>':''}</span></div>`};
+    return`<div class="card2${now?' now':''}${done?' done':''}" data-p="${p}" data-card tabindex="0" role="button" aria-label="${esc(n.t||'工程')} を編集"><span class="hd" data-drag="${p}" aria-hidden="true">⋮⋮</span><span class="t${n.t?'':' empty'}">${esc(n.t||'untitled step')}</span><span class="m"><span>${i+1}</span><span class="du${n.d?'':' man'}">${n.d?fmtD(n.d):'manual'}</span>${now?'<b>NOW</b>':''}</span>${n.n?`<span class="nt" title="${esc(n.n)}">⚠ ${esc(first(n.n))}${n.n.includes('\n')?' …':''}</span>`:''}</div>`};
   const items=(list,p)=>list.map((n,i)=>{const q=p+'.'+i;return n.g?`<div class="sub">${esc(n.t)}</div>${items(n.k,q)}`:card(n,q)}).join('');
-  const col=(n,p,virt)=>`<div class="col"><div class="col-h"><span class="lv">PHASE</span>${virt?`<span class="nm" style="flex:1;font-size:13px;color:var(--muted);padding:4px 6px">${esc(virt.name)}</span>`:`<input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="Phase の名前" autocapitalize="off" autocorrect="off" spellcheck="false">`}${virt?'':tot(n)}${virt?'':ops(p,1)}</div>
+  const col=(n,p,virt)=>`<div class="col"><div class="col-h"><span class="lv">PHASE</span>${virt?`<span class="nm" style="flex:1;font-size:13px;color:var(--muted);padding:4px 6px">${esc(virt.name)}</span>`:`<input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="Phase の名前" autocapitalize="off" autocorrect="off" spellcheck="false">`}${virt?'':tot(n)}${virt?'':ops(p,1)}</div>${virt?'':gNote(n,p)}
     <div class="col-b" data-drop="${p}">${virt?virt.cards:items(n.k,p)}<button class="addc" data-add="step" data-p="${p}">+ STEP</button></div></div>`;
   const stage=(n,p)=>{const kids=n.k.map((c,i)=>[c,p+'.'+i]);const loose=kids.filter(([c])=>!c.g);
     let cols='';if(loose.length)cols+=col(n,p,{name:'Steps',cards:loose.map(([c,q])=>card(c,q)).join('')});
     cols+=kids.filter(([c])=>c.g).map(([c,q])=>col(c,q)).join('');
-    return`<section class="sg"><div class="sg-h"><span class="lv">STAGE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="段階の名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>
+    return`<section class="sg"><div class="sg-h"><span class="lv">STAGE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="段階の名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>${gNote(n,p)}
     ${cols?`<div class="cols">${cols}</div>`:''}<div class="sg-add">${PHASES.map(x=>`<button data-add="phase" data-name="${x}" data-p="${p}">+ ${x}</button>`).join('')}${loose.length?'':`<button data-add="step" data-p="${p}">+ STEP</button>`}</div></section>`};
   const anim=animNext;animNext=false;
   if(!M.length){$('cv').innerHTML=`<div class="empty"><b>${esc(E.name)} のルートはまだありません</b>段階・Phase・工程を足して組み立てる。<br><button class="primary" data-add="first">+ ROUTE を作る</button></div>`;fillList();dockMsg();return}
   $('cv').innerHTML=M.map((n,ri)=>{const p=String(ri);if(!n.g)return stage({t:'Steps',g:true,k:[n]},p);
     const st=n.k.map((c,i)=>[c,p+'.'+i]),loose=st.filter(([c])=>!c.g);
-    return`<div class="rt"><span class="lv">ROUTE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="ルートの名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>
+    return`<div class="rt"><span class="lv">ROUTE</span><input class="nm" data-p="${p}" value="${esc(n.t)}" aria-label="ルートの名前" autocapitalize="off" autocorrect="off" spellcheck="false">${tot(n)}${ops(p)}</div>${gNote(n,p)}
     ${loose.length?`<section class="sg"><div class="sg-h"><span class="lv">STEPS</span></div><div class="cols"><div class="col"><div class="col-b" data-drop="${p}">${loose.map(([c,q])=>card(c,q)).join('')}</div></div></div></section>`:''}
     ${st.filter(([c])=>c.g).map(([c,q])=>stage(c,q)).join('')}
     <div class="sg-add" style="margin:-4px 0 22px"><button data-add="stage" data-p="${p}">+ STAGE</button></div>`}).join('')+`<div class="sg-add"><button data-add="route">+ ROUTE</button></div>`;
+  $('cv').querySelectorAll('textarea.gn').forEach(fitTA);
   if(anim)stagger($('cv'),'.rt,.sg-h,.col,[data-card]');
   fillList();dockMsg();
 }
@@ -1019,7 +1071,7 @@ function phaseOf(p){const a=p.split('.');a.pop();return a.join('.')}
 function openSheet(p){const n=getN(p);if(!n||n.g)return;shP=p;snap();
   const names=[];const a=p.split('.').map(Number);let l=M;for(let k=0;k<a.length-1;k++){const g=l[a[k]];names.push(g.t);l=g.k}
   $('shLoc').innerHTML=names.map(esc).join(' → ')+' → <b>この工程</b>';
-  $('shT').value=n.t;$('shD').value=durText(n.d);drawChips(n.d);$('sheet').hidden=false;
+  $('shT').value=n.t;$('shD').value=durText(n.d);drawChips(n.d);$('shN').value=n.n||'';$('sheet').hidden=false;fitTA($('shN'));
   $('shT').focus({preventScroll:true});if(n.t)$('shT').setSelectionRange(n.t.length,n.t.length)}
 function drawChips(d){$('shChips').innerHTML=QUICK.map(x=>`<button data-q="${x}" aria-pressed="${(d||0)===x}">${x?fmtD(x):'manual'}</button>`).join('')}
 function closeSheet(){if(shP===null)return;$('sheet').hidden=true;const p=shP;shP=null;
@@ -1028,6 +1080,7 @@ function closeSheet(){if(shP===null)return;$('sheet').hidden=true;const p=shP;sh
 $('shT').addEventListener('input',()=>{const n=getN(shP);n.t=$('shT').value;const c=COMMON.find(x=>x[0]===n.t);
   if(c&&!n.d&&c[1]){n.d=c[1];$('shD').value=durText(c[1]);drawChips(n.d)}commit(false)});
 $('shD').addEventListener('input',()=>{const v=parseDur($('shD').value);$('shD').classList.toggle('bad',isNaN(v));if(!isNaN(v)){getN(shP).d=v;drawChips(v);commit(false)}});
+$('shN').addEventListener('input',()=>{const n=getN(shP);if(!n)return;if($('shN').value.trim())n.n=$('shN').value;else delete n.n;fitTA($('shN'));commit(false)});
 $('shD').addEventListener('blur',()=>{if(shP!==null&&!$('shD').classList.contains('bad'))$('shD').value=durText(getN(shP).d)});
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeSheet()}
   if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();if(e.target.id==='shT'){$('shD').focus();$('shD').select()}else closeSheet()}});
@@ -1052,6 +1105,7 @@ function findPath(node){let res=null;(function w(l,p){l.forEach((n,i)=>{const q=
 $('cv').addEventListener('click',e=>{if(drag.moved)return;const c=e.target.closest('[data-card]');if(c&&!e.target.closest('.hd')){openSheet(c.dataset.p);return}
   const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;
   if(b.dataset.op==='more'){const h=b.parentNode,o=h.classList.toggle('open');b.setAttribute('aria-expanded',o);return}
+  if(b.dataset.op==='note'){noteOpen.add(p);renderCur();const t=document.querySelector(`#cv textarea.gn[data-p="${p}"]`);t?.focus();t?.scrollIntoView({block:'nearest'});return}
   if(b.dataset.op){snap();
     if(b.dataset.op==='del'){const{list,i}=parentOf(p),n=list[i];list.splice(i,1);commit();toast(`「${n.t}」を削除しました · UNDO で戻せます`);return}
     if(b.dataset.op==='dup'){const{list,i}=parentOf(p);list.splice(i+1,0,structuredClone(list[i]));commit();return}
@@ -1067,8 +1121,10 @@ function openSheetKeep2(p){openSheet(p);if(hist.length>1&&hist[hist.length-1]===
 $('cv').addEventListener('keydown',e=>{const c=e.target.closest('[data-card]');if(c&&(e.key==='Enter'||e.key===' ')&&e.target===c){e.preventDefault();openSheet(c.dataset.p)}
   if(e.target.matches('input.nm')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 let nmSnap=null;
-$('cv').addEventListener('focusin',e=>{if(e.target.matches('input.nm')){nmSnap=E.draft}});
-$('cv').addEventListener('input',e=>{const t=e.target;if(!t.matches('input.nm'))return;if(nmSnap!==null){hist.push(nmSnap);nmSnap=null;$('undo').disabled=false}getN(t.dataset.p).t=t.value;commit(false)});
+$('cv').addEventListener('focusin',e=>{if(e.target.matches('input.nm,textarea.gn')){nmSnap=E.draft}});
+$('cv').addEventListener('input',e=>{const t=e.target;if(!t.matches('input.nm,textarea.gn'))return;if(nmSnap!==null){hist.push(nmSnap);nmSnap=null;$('undo').disabled=false}
+  const n=getN(t.dataset.p);if(t.matches('textarea')){n.n=t.value;fitTA(t)}else n.t=t.value;commit(false)});
+$('cv').addEventListener('focusout',e=>{const t=e.target;if(t.matches('textarea.gn')&&!t.value.trim()){noteOpen.delete(t.dataset.p);const n=getN(t.dataset.p);if(n){delete n.n;commit(false)}}});
 /* ドラッグで並べ替え（⋮⋮ をつかむ） */
 const drag={p:null,moved:false};
 $('cv').addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h||e.button>0)return;e.preventDefault();
@@ -1110,7 +1166,7 @@ function applyDraft(){const p=parse(E.draft);if(!p.steps.length){toast('工程�
   else{setStep(0);toast('ROUTE APPLIED · Step 1 から')}
   renderExps();if(mode==='txt')renderTree();else renderCur()}
 function renderTree(){
-  const li=n=>{const leaf=n.dur!==null||!n.kids.length&&!n.grp;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
+  const li=n=>{const leaf=n.dur!==null||!n.kids.length&&!n.grp;return`<li><span class="${leaf?'lf':'g'}">${esc(n.title)}</span>${leaf?`<span class="dur">${n.dur?fmt(n.dur):'manual'}</span>`:''}${(n.notes||[]).map(x=>`<span class="tn">⚠ ${esc(x)}</span>`).join('')}${n.kids.length?`<ul>${n.kids.map(li).join('')}</ul>`:''}</li>`};
   const p=parse($('routeText').value);
   $('tree').innerHTML=p.tree.map(li).join('');
   dockMsg(p);

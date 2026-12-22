@@ -199,6 +199,39 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   {const q=await rawPage({viewport:{width:1100,height:860}});await q.goto(url+'#run');await q.waitForTimeout(2500);
     await q.click('#runAdd');ok(await q.isHidden('#adWhere'),'工程追加：空のルートでは場所の選択なし');await q.fill('#adT','Dry flask under N2');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
     ok((await q.textContent('#stepName'))==='Dry flask under N2'&&(await q.textContent('#time'))==='10:00','工程追加：空のルートなら実験名のルートを作り最初の工程に');await q.close()}
+  // ルートの注意・メモ
+  for(const w of [1366,390]){const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
+    const RN='Route A\n  Stage 1\n    ! Ar 下で行う\n    Reaction\n      ! 内温 5 ℃ 以下\n      Cool to 0 ℃ | 10\n      Add LiAlH4 portionwise | 10\n        ! 発熱注意\n      Stir | 30\n    Workup\n      Quench | 15\n        ! H2 発生\n      Filter | 10';
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RN,draft:RN,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
+    await q.goto(url+'#run');await q.waitForTimeout(2500);
+    const rt=()=>q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0]);
+    ok((await q.$$eval('#steps button',x=>x.length))===5,`注意 ${w}px：! の行は工程に数えない`);
+    {const t=await q.innerText('#noteCard');ok(await q.isVisible('#noteCard')&&t.includes('発熱注意')&&t.includes('内温 5 ℃ 以下')&&t.includes('Ar 下で行う')&&await q.isVisible('#nFlag'),`注意 ${w}px：RUN に今の工程と上の段階の注意`)}
+    ok((await q.$$eval('#steps .sw',x=>x.length))===2,'注意：工程一覧に ⚠');
+    await q.click('#done');await q.waitForTimeout(200);{const t=await q.innerText('#noteCard');ok(!t.includes('発熱注意')&&t.includes('内温'),'注意：工程が変わると注意も切り替わる')}
+    ok((await q.textContent('#nextNote')).includes('H2 発生'),'注意：次の工程の注意を NEXT に先出し');
+    await q.click('#done');await q.waitForTimeout(200);ok((await q.isHidden('#nextNote')),'注意：次の工程に注意がなければ NEXT には出ない');
+    await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(400);await q.click('#tabs [data-tab="run"]');await q.click('#steps button[data-i="1"]');
+    await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(400);ok((await q.textContent('#board .bnote')).includes('発熱注意'),'注意：BOARD のカードにも出る');
+    // CARDS で書く
+    await q.click('#tabs [data-tab="route"]');await q.waitForTimeout(300);await q.click('#modeCard');await q.waitForTimeout(300);
+    ok((await q.$$eval('#cv textarea.gn',x=>x.map(e=>e.value))).join('|')==='Ar 下で行う|内温 5 ℃ 以下'&&(await q.$$eval('#cv .nt',x=>x.length))===2,'注意 CARDS：段階・Phase の注意と工程カードの ⚠');
+    await q.click('#cv [data-card]:has-text("Stir")');await q.click('#shN');await q.keyboard.type('TLC 0;c');ok((await q.inputValue('#shN'))==='TLC 0 ℃','注意 CARDS：編集シートで書ける（記号も置き換え）');await q.keyboard.press('Escape');
+    {const col=q.locator('#cv .col:has(input.nm[value="Workup"])');await col.locator('.more').click();await col.locator('[data-op="note"]').click();await q.keyboard.type('pH を確認');await q.locator('#cv .rt input.nm').click()}
+    {const e=await rt();ok(e.draft.includes('      Stir | 30\n        ! TLC 0 ℃\n')&&e.draft.includes('    Workup\n      ! pH を確認\n'),'注意 CARDS：! の行として保存（Phase は ⋯ → !）')}
+    // 空にすると消える
+    {const t=q.locator('#cv textarea.gn').first();await t.fill('');await q.locator('#cv .rt input.nm').click();ok(!(await rt()).draft.includes('Ar 下で行う'),'注意：空にすると消える')}
+    // LIST
+    await q.click('#modeVis');await q.waitForTimeout(300);ok((await q.$$eval('#ve textarea.vn',x=>x.length))===5,'注意 LIST：注意の欄が並ぶ');
+    {const st=q.locator('#ve .st:has(input.ti[value="Filter"])');await st.locator('[data-op="note"]').click();await q.keyboard.type('Celite を湿らせる');await q.click('#routeApply');await q.waitForTimeout(200);
+     ok((await rt()).route.endsWith('      Filter | 10\n        ! Celite を湿らせる'),'注意 LIST：! ボタンで書いて APPLY')}
+    // TEXT
+    await q.click('#modeTxt');await q.waitForTimeout(200);ok((await q.$$eval('#tree .tn',x=>x.length))===6,'注意 TEXT：プレビューに ⚠');
+    // RUN から追加
+    await q.click('#tabs [data-tab="run"]');await q.click('#runAdd');await q.fill('#adT','Dry');await q.fill('#adN','真空ポンプのトラップを冷やす');await q.click('[data-ad="ok"]');await q.waitForTimeout(200);
+    ok((await rt()).route.includes('      Dry\n        ! 真空ポンプのトラップを冷やす'),'注意：RUN の + STEP でも書ける');
+    ok(!errs.length,`注意 ${w}px：スクリプトエラーなし `+errs.join(' '));
+    ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`注意 ${w}px：横にはみ出さない`);await q.close()}
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);await q.waitForTimeout(2450);
