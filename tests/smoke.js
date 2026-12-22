@@ -285,8 +285,8 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   solo(async()=>{
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
-    await q.goto(url);await q.waitForTimeout(2450);
-    ok(await q.$eval('[data-screen=menu]',e=>e.classList.contains('enter')&&e.querySelectorAll('.rv').length===6),'動き：起動演出のあとメニューが順にせり上がる');
+    await q.goto(url);
+    ok(await q.waitForFunction(()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===6},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
     await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#steps button[data-i="2"]');
     ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');
