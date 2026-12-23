@@ -227,7 +227,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const RB='Route B\n  Stage 1\n    Reaction\n      Cool to 0 ℃ | 10\n      Stir | 5\n    Workup\n      Filter | 3';
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RB,draft:RB,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
     await q.goto(url+'#run');await q.waitForTimeout(2500);
-    for(const t of ['board','route','memo','run']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);
+    for(const t of ['board','route','memo','flow','run']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);
       ok((await q.evaluate(()=>location.hash))==='#'+t&&(await q.getAttribute(`#tabs [data-tab="${t}"]`,'aria-current'))==='page',`タブ ${w}px：${t.toUpperCase()} へ直接移る`)}
     ok(await q.isVisible('#tabs')&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`タブ ${w}px：常に見えて横にはみ出さない`);
     if(w>1000){await q.keyboard.press('Alt+3');await q.waitForTimeout(150);ok((await q.evaluate(()=>location.hash))==='#route','タブ：Alt+3 で ROUTE');await q.keyboard.press('Alt+2');await q.waitForTimeout(150)}
@@ -493,7 +493,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   for(const [w,h] of [[1366,768],[1024,768],[390,844]])job(async()=>{const q=await rawPage({viewport:{width:w,height:h}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`ROUTE 固定 ${w}px：`;
     const X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',note:'SM 1.2 g\nlot 0423\n3\n4\n5'});
     await seedPg(q,{v:2,active:'e1',exps:[X(1,'Exp 1'),X(2,'B batch'),X(3,'C'),X(4,'D long name batch'),X(5,'E long name batch')]});await q.goto(url+'#route');await q.waitForTimeout(2500);
-    const see=()=>q.evaluate(()=>{const v=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(t)};return{y:Math.round(scrollY),ok:['#exps .ex','#expNote','#flLink','#routeApply'].map(v),h:document.getElementById('exHead').offsetHeight,wide:document.documentElement.scrollWidth}});
+    const see=()=>q.evaluate(()=>{const v=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(t)};return{y:Math.round(scrollY),ok:['#exps .ex','#expNote','#routeApply'].map(v),h:document.getElementById('exHead').offsetHeight,wide:document.documentElement.scrollWidth}});
     for(const m of ['Card','Vis','Txt']){await q.click('#mode'+m);await q.evaluate(()=>scrollTo(0,document.body.scrollHeight/2));await q.waitForTimeout(200);const r=await see();ok((r.y>60||m==='Txt')&&r.ok.every(Boolean)&&r.wide<=w&&r.h<(w<900?140:90),T+m+' 途中までスクロールしても見えて押せる '+JSON.stringify(r));if(m==='Card'&&process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-pin-${w}.png`})}
     await q.click('#modeVis');await q.evaluate(()=>scrollTo(0,document.body.scrollHeight));await q.evaluate(()=>document.querySelector('#ve .ti').focus());await q.waitForTimeout(300);
     ok(await q.evaluate(()=>document.activeElement.getBoundingClientRect().top>=document.getElementById('exHead').getBoundingClientRect().bottom-1),T+'入力欄に移っても固定部分の下に隠れない');
@@ -504,17 +504,36 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const mk=(i,d)=>({id:'n'+i+'_'+d,t:'Step '+d,d:0,c:'',k:d?[mk(i,d-1)]:[]}),X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:Array.from({length:80},(_,k)=>n+' line '+k).join('\n'),note:'SM 1.2 g\nlot 0423\n3',flow:Array.from({length:12},(_,k)=>mk(k,w<761?9:1))});
     await seedPg(q,{v:2,active:'e1',exps:[X(1,'Exp 1'),X(2,'B batch'),X(3,'C')]});await q.goto(url+'#memo');await q.waitForTimeout(2500);
     const see=l=>q.evaluate(l=>{const v=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(t)};return{y:Math.round(scrollY),ok:l.map(v),wide:document.documentElement.scrollWidth}},l);
-    await q.evaluate(()=>scrollTo(0,700));await q.waitForTimeout(200);let r=await see(['#exps .ex','#expNote','#flLink','[data-screen=memo] .tools button','#copyMemo,[data-screen=memo] .tools .primary']);
+    await q.evaluate(()=>scrollTo(0,700));await q.waitForTimeout(200);let r=await see(['#exps .ex','#expNote','[data-screen=memo] .tools button','#copyMemo,[data-screen=memo] .tools .primary']);
     const gap=await q.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return[b('#exHead').top-b('.bar').bottom,b('[data-screen=memo] .tools').top-b('#exHead').bottom,innerHeight-b('[data-screen=memo] .tools').bottom].map(Math.round)});
     ok(r.y>600&&r.ok.every(Boolean)&&r.wide<=w&&Math.abs(gap[0])<2&&Math.abs(gap[1])<2&&gap[2]>h*.55,T+'スクロールしてもノートと記号ボタンが重ならず見える '+JSON.stringify([r,gap]));if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-memo-${w}.png`});
     await q.click('#exps .ex:has-text("B batch")');ok((await q.inputValue('#memo')).startsWith('B batch line 0'),T+'スクロールしたまま切り替え');
     await q.evaluate(()=>{scrollTo(0,0);const m=document.getElementById('memo');m.focus();m.setSelectionRange(0,0)});await q.evaluate(()=>scrollTo(0,900));await q.keyboard.type('Z');await q.waitForTimeout(300);
     ok(await q.evaluate(()=>document.getElementById('memo').getBoundingClientRect().top>=document.querySelector('[data-screen=memo] .tools').getBoundingClientRect().bottom-12),T+'打った行が固定部分の下に隠れない');
-    await q.click('#flLink');await q.waitForTimeout(400);await q.evaluate(()=>scrollTo(0,500));await q.waitForTimeout(200);r=await see(['#exps .ex','#expNote','#flLink']);ok(r.y>100&&r.ok.every(Boolean)&&r.wide<=w,T+'FLOW でも残る '+JSON.stringify(r));
+    await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(400);await q.evaluate(()=>scrollTo(0,500));await q.waitForTimeout(200);r=await see(['#exps .ex','#expNote']);ok(r.y>100&&r.ok.every(Boolean)&&r.wide<=w,T+'FLOW でも残る '+JSON.stringify(r));
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   job(async()=>{const q=await rawPage({viewport:{width:390,height:844},hasTouch:true});await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],memo:''},{id:'e2',name:'Empty',route:'',draft:'',cur:0,doneIx:[],memo:''}]});
     await q.goto(url+'#board');await q.waitForTimeout(3500);await q.locator('.bx[data-ex=e2]').tap();await q.waitForTimeout(400);ok((await q.evaluate(()=>location.hash+JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).active))==='#routee2','BOARD 390px：ルートのない実験はタップで ROUTE へ');
     await q.goto(url+'#board');await q.waitForTimeout(400);await q.locator('.bx[data-ex=e1] [data-bx=go]').tap();await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash+!!JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0].endAt))==='#boardtrue','BOARD 390px：START は移動せずに効く');await q.close()});
+  // FLOW は他の画面と同格：メニュー・タブ・Alt+5
+  for(const w of [1366,390,360])job(async()=>{const q=await b.newPage({viewport:{width:w,height:844}});await q.goto(url);await q.waitForTimeout(3800);if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-menu-${w}.png`});
+    const m=await q.$$eval('.branch',x=>x.map(e=>[e.dataset.to,e.scrollWidth<=e.clientWidth+1]));ok(m.map(x=>x[0]).join()==='run,route,memo,flow,board'&&m.every(x=>x[1]),`FLOW 独立 ${w}px：メニューに並び、文字がはみ出さない `+JSON.stringify(m));
+    await q.click('.branch[data-to=flow]');await q.waitForTimeout(900);const t=await q.$$eval('#tabs a',x=>x.map(e=>[e.textContent,e.scrollWidth<=e.clientWidth,Math.round(e.getBoundingClientRect().top)]));
+    ok((await q.evaluate(()=>location.hash))==='#flow'&&(await q.getAttribute('#tabs [data-tab=flow]','aria-current'))==='page'&&t.length===5&&t.every(x=>x[1]&&x[2]===t[0][2])&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`FLOW 独立 ${w}px：タブが1段に収まる `+JSON.stringify(t));
+    await q.keyboard.press('Alt+4');await q.waitForTimeout(200);await q.keyboard.press('Alt+5');await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash))==='#flow'&&!(await q.$('#flLink')),`FLOW 独立 ${w}px：Alt+5`);await q.close()});
+  // BOARD のカードを並べ替え
+  for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:844}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`BOARD 並べ替え ${w}px：`;
+    const X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:i===1?Date.now()+500000:null,memo:''});await seedPg(q,{v:2,active:'e1',exps:[X(1,'A'),X(2,'B'),X(3,'C')]});
+    await q.goto(url+'#board');await q.waitForTimeout(3800);const ord=()=>q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps.map(e=>e.name).join('')+[...document.querySelectorAll('.bx-go')].map(e=>e.textContent).join('')+d.active});
+    const h=n=>q.locator('.bx',{has:q.locator(`.bx-go:text-is("${n}")`)}),grab=async(n,to,fx,fy)=>{await h(to).scrollIntoViewIfNeeded();if(w<761)await q.evaluate(()=>scrollTo(0,0));const a=await h(n).locator('.bx-mv').boundingBox();await q.mouse.move(a.x+a.width/2,a.y+a.height/2);await q.mouse.down();const b=await h(to).boundingBox();await q.mouse.move(b.x+b.width*fx,Math.min(b.y+b.height*fy,780),{steps:10})};
+    await grab('A','B',.8,.8);ok(await q.isVisible('.bx-ghost')&&(await q.$$eval('.bx-dA',x=>x.length))===1&&(await q.$$eval('.bx-lift',x=>x.length))===1,T+'つかんだ札がついてきて、落とす場所に線が出る');await q.waitForTimeout(1200);if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-bsort-${w}.png`});
+    ok(await q.isVisible('.bx-ghost')&&(await q.$$eval('.bx-lift',x=>x.length))===1,T+'計測中の更新があっても途切れない');await q.mouse.up();ok((await ord())==='BACBACe1'&&!(await q.$('.bx-ghost'))&&(await q.evaluate(()=>location.hash))==='#board',T+'落とした場所に入り、画面は移らない '+await ord());
+    await q.keyboard.press('Control+z');ok((await ord())==='ABCABCe1',T+'Ctrl+Z で戻る');await q.keyboard.press('Control+y');ok((await ord())==='BACBACe1',T+'Ctrl+Y でやり直し');
+    await grab('B','A',.8,.8);await q.keyboard.press('Escape');await q.mouse.up();ok((await ord())==='BACBACe1',T+'Esc で取りやめ');
+    await h('C').locator('.bx-mv').focus();await q.keyboard.press('ArrowLeft');await q.keyboard.press('ArrowUp');ok((await ord())==='CBACBAe1',T+'矢印キーで続けて動かせる');
+    await h('C').locator('.bx-mv').click();ok((await q.evaluate(()=>location.hash))==='#board',T+'⋮⋮ を押しただけでは移動しない');
+    await q.reload();await q.waitForTimeout(2500);ok((await ord())==='CBACBAe1'&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,T+'再読込後も同じ順');await h('B').locator('.bx-go').click();await q.waitForTimeout(300);ok((await q.$$eval('#exps .ex b',x=>x.map(e=>e.textContent).join('')))==='CBA'&&(await ord()).endsWith('e2'),T+'実験バーも同じ順');
+    ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // Ctrl+Z / Ctrl+Y
   job(async()=>{const q=await rawPage({viewport:{width:1366,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T='Ctrl+Z：';
     const RT='Route A\n  Stage 1\n    Reaction\n      A | 10\n      B | 5\n      C | 7';
@@ -534,7 +553,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('#modeVis');await q.locator('#ve .ti').first().click();await q.keyboard.press('End');await q.keyboard.type('zz');ok((await ex()).draft.includes('Azz'),'(準備) '+T);await Z();await Z();await Z();ok((await ex()).draft===RT,T+'LIST の欄でも打った文字が戻る');
     await q.click('#modeTxt');await q.click('#routeText');await q.keyboard.press('Control+End');await q.keyboard.type(' 5;c');const t1=(await ex()).draft;for(let i=0;i<6&&(await ex()).draft!==RT;i++){await Z();await q.waitForTimeout(30)}ok(t1.endsWith('5 ℃')&&(await ex()).draft===RT,T+'TEXT でも戻る '+JSON.stringify((await ex()).draft.slice(-8)));
     // FLOW
-    await q.evaluate(()=>document.activeElement.blur());await q.click('#flLink');await q.waitForTimeout(300);await q.click('[data-f0="new"]');await q.fill('#flT','Warm');await q.click('#flRun');await q.waitForTimeout(100);e=await ex();ok(e.route.includes('Warm')&&e.flow[0].r,'(準備) FLOW から RUN へ');
+    await q.evaluate(()=>document.activeElement.blur());await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(300);await q.click('[data-f0="new"]');await q.fill('#flT','Warm');await q.click('#flRun');await q.waitForTimeout(100);e=await ex();ok(e.route.includes('Warm')&&e.flow[0].r,'(準備) FLOW から RUN へ');
     await Z();e=await ex();ok(!e.route.includes('Warm')&&!e.flow.length,T+'FLOW の追加と RUN に入れた工程が一緒に戻る '+JSON.stringify(e.flow));await Y();e=await ex();ok(e.route.includes('Warm')&&e.flow[0]?.r===true,T+'FLOW のやり直し');
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // FLOW：条件分岐
@@ -542,7 +561,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const RT='Route A\n  Stage 1\n    Reaction\n      Dissolve SM in EtOH | 10\n      Cool | 5';
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RT,draft:RT,cur:0,doneIx:[1],remain:300,endAt:null,memo:''}]});
     await q.goto(url+'#run');await q.waitForTimeout(2300);const ex=()=>q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps.find(e=>e.id===d.active)});
-    await q.click('#flLink');await q.waitForTimeout(300);await q.click('[data-f0="cur"]');ok((await q.textContent('.fn')).includes('Dissolve SM in EtOH'),T+'今の工程から始められる');
+    await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(300);await q.click('[data-f0="cur"]');ok((await q.textContent('.fn')).includes('Dissolve SM in EtOH'),T+'今の工程から始められる');
     const add=async(no,c,t,d)=>{await q.locator('.fp').nth(no).click();if(c)await q.click(`[data-fc="${c}"]`);await q.click('#flT');await q.keyboard.type(t);if(d)await q.fill('#flD',d);await q.click('[data-fl=ok]')};
     await add(0,'溶けたら','Add NaBH4 at 0;c','15');await add(0,'溶けなかったら','Warm to 40;c','10');
     let f=(await ex()).flow;ok(f[0].k.map(n=>n.c).join()==='溶けたら,溶けなかったら'&&f[0].k[0].t==='Add NaBH4 at 0 ℃'&&f[0].k[1].d===600,T+'2つの条件に分かれ、;c も置き換わる');
@@ -557,19 +576,19 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     ok(e.route.split('\n').slice(3).map(x=>x.trim()).join('/')==='Dissolve SM in EtOH | 10/Add NaBH4 at 0 ℃ | 15/Stir at rt | 30/Cool | 5'&&e.draft===e.route&&e.cur===0&&e.remain===300&&e.doneIx.join()==='3',T+'決まった枝が今の工程の次に順に入り、進み具合はそのまま '+JSON.stringify([e.cur,e.remain,e.doneIx]));
     ok((await q.$$eval('.fn.in',x=>x.length))===3&&(await q.textContent('.fn.is-cur')).includes('Dissolve')&&!(await q.$('.fn.go')),T+'RUN に入れた印と NOW。まだ進んだ色は付かない');
     const go=()=>q.evaluate(()=>[[...document.querySelectorAll('.fn.go')].map(e=>e.querySelector('b').textContent).join('/'),document.querySelectorAll('#fc>svg>path.go').length,[...document.querySelectorAll('.fl.go')].map(e=>e.textContent).join()]);
-    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('#done');await q.click('#done');await q.click('#flLink');await q.waitForTimeout(300);let g=await go();
+    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('#done');await q.click('#done');await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(300);let g=await go();
     ok(g[0]==='Dissolve SM in EtOH/Add NaBH4 at 0 ℃'&&g[1]===1&&g[2]==='溶けたら'&&(await q.textContent('.fn.is-cur')).includes('Stir at rt'),T+'RUN で完了すると進んだ工程・矢印・条件に色 '+JSON.stringify(g));
     ok(await q.$$eval('.fn',x=>x.every(e=>{const c=getComputedStyle(e);return Math.abs(e.offsetTop-parseFloat(e.style.top))<1&&c.margin==='0px'&&c.display==='block'})),T+'色や NOW が付いても位置がズレない');
     if(process.env.SHOT){await q.waitForTimeout(2700);await q.screenshot({path:process.env.SHOT+`/as-walk-${w}.png`})}
-    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('.ck[data-c="1"]');await q.click('#flLink');await q.waitForTimeout(300);g=await go();ok(g[0]==='Dissolve SM in EtOH'&&!g[1],T+'完了を取り消すと色も外れる '+JSON.stringify(g));
+    await q.click('#tabs [data-tab=run]');await q.waitForTimeout(200);await q.click('.ck[data-c="1"]');await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(300);g=await go();ok(g[0]==='Dissolve SM in EtOH'&&!g[1],T+'完了を取り消すと色も外れる '+JSON.stringify(g));
     await q.locator('.jump').click();await q.click('#flGo');await q.click('[data-fl=ok]');g=await go();ok(g[1]===2&&g[2].includes('溶けなかったら')&&g[2].includes('溶けるまで'),T+'手動で付けると、そこまでの道にも色 '+JSON.stringify(g));
     await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('#flGo');await q.click('[data-fl=ok]');await q.reload();await q.waitForTimeout(2300);g=await go();ok(g[0]==='Dissolve SM in EtOH'&&!g[1],T+'手動で外すと、その先も外れて再読込後もそのまま '+JSON.stringify(g));
     await q.locator('.fn:not(.jump)',{hasText:'Dissolve'}).click();await q.click('[data-fl=del]');ok(await q.isVisible('#flSheet'),T+'枝のある操作の削除は二度押し');await q.click('[data-fl=del]');ok(!(await ex()).flow.length,T+'枝ごと削除');
-    await q.click('#flUndo');ok((await ex()).flow[0].k.length===2,T+'UNDO で戻る');
+    await q.click('#flUndo');await q.click('#flRedo');ok(!(await ex()).flow.length,T+'REDO ボタン');ok(await q.evaluate(()=>{const r=document.querySelector('[data-screen=flow] .dock').getBoundingClientRect();return r.bottom<=innerHeight+1&&r.top>0}),T+'操作バーが画面内に出る');await q.click('#flUndo');ok((await ex()).flow[0].k.length===2,T+'UNDO で戻る');
     await q.locator('.fn',{hasText:'Warm to 40'}).click();await q.click('[data-fl=ins]');await q.fill('#flT','Add EtOH');await q.click('[data-fl=ok]');f=(await ex()).flow[0].k[1];ok(f.t==='Add EtOH'&&f.c==='溶けなかったら'&&f.k[0].t==='Warm to 40 ℃'&&!f.k[0].c,T+'前に挿入しても条件は矢印に残る');
     await q.locator('.fp').nth(0).click();await q.keyboard.press('Escape');ok((await ex()).flow[0].k.length===2,T+'何も書かずに閉じた操作は残らない');
-    await q.reload();await q.waitForTimeout(2300);ok((await q.$$eval('.fn',x=>x.length))===6&&(await q.textContent('#flLink')).includes('5'),T+'再読込後も残る');
-    await q.click('#exps #exAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.click('#flLink');await q.waitForTimeout(200);ok(await q.isVisible('.flempty'),T+'実験ごとに独立');
+    await q.reload();await q.waitForTimeout(2300);ok((await q.$$eval('.fn',x=>x.length))===6&&(await q.textContent('#flMsg')).startsWith('5 操作'),T+'再読込後も残る');
+    await q.click('#exps #exAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(200);ok(await q.isVisible('.flempty'),T+'実験ごとに独立');
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // 通信の遮断と入力欄の大きさ
   job(async()=>{const q=await b.newPage({viewport:{width:390,height:844}});let out=0;await q.route('https://example.com/**',r=>{out++;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'x'})});await q.goto(url);await q.waitForTimeout(2300);
