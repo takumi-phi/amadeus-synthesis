@@ -177,6 +177,19 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .fllink{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;font-size:11px;letter-spacing:.15em;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .fllink:hover,.fllink[aria-current=page]{color:var(--fg);border-color:var(--accent)}.fllink[aria-current=page]{background:var(--soft)}
 .fllink b{color:var(--hi);font-weight:400;letter-spacing:0}
+/* ROUTE：実験の切り替えと EXP NOTE を上に固定。広い画面では1段に並べる */
+@media (min-height:481px){
+ html:has([data-screen=route]:not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
+ body:has([data-screen=route]:not([hidden])) .exhead{position:sticky;top:var(--barh,56px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin:-24px calc(-1*max(16px,env(safe-area-inset-left))) 16px;padding:8px max(16px,env(safe-area-inset-left))}
+ body:has([data-screen=route]:not([hidden])) .exhead>.exps{margin:0 0 4px}
+ body:has([data-screen=route]:not([hidden])) .exhead>.xnote{margin:0}
+ body:has([data-screen=route]:not([hidden])) #expNote{max-height:64px}
+}
+@media (min-height:481px) and (min-width:900px){
+ body:has([data-screen=route]:not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
+ body:has([data-screen=route]:not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
+ body:has([data-screen=route]:not([hidden])) .exhead>.xnote{flex:1 1 320px}
+}
 /* ---- FLOW（条件分岐） ---- */
 .fltools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}.fltools button{font-size:13px;letter-spacing:.08em}
 .flbox{overflow:auto;border:1px solid var(--line);border-radius:6px;background:#060608;padding:18px;-webkit-overflow-scrolling:touch}
@@ -533,8 +546,10 @@ button:not(.branch):active{transform:scale(.96)}
 </header>
 
 <main>
+ <div class="exhead" id="exHead">
  <nav class="exps" id="exps" aria-label="実験の切り替え" hidden></nav>
  <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="実験全体のメモ" title=";c → ℃ などの記号も使える" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><a class="fllink" id="flLink" href="#flow" title="条件分岐の見通し（Alt+5）">⑂ FLOW</a></div>
+ </div>
  <section class="screen" data-screen="menu">
   <h1>SYNTHESIS</h1>
   <p class="lead">SELECT A BRANCH</p>
@@ -634,7 +649,7 @@ button:not(.branch):active{transform:scale(.96)}
    </div>
   </div>
   <div class="dock">
-   <button id="undo" aria-label="元に戻す">↶ UNDO</button>
+   <button id="undo" aria-label="元に戻す" title="Ctrl+Z（やり直しは Ctrl+Y）">↶ UNDO</button>
    <span class="msg" id="routeMsg" role="status"></span>
    <button id="revert">REVERT</button>
    <button id="routeApply" class="primary">APPLY</button>
@@ -644,7 +659,7 @@ button:not(.branch):active{transform:scale(.96)}
  <section class="screen" data-screen="flow" hidden>
   <h1>FLOW</h1>
   <p class="muted small">「溶けたら」「溶けなかったら」のように、この先の分かれ道を描いておく場所。操作か矢印の条件をタップして編集、<b>+</b> で次の操作（2つ目からは分岐）。RUN には、操作を開いて <b>▶ RUN に入れる</b> を押すまで影響しない。入れた工程が RUN で完了すると、進んだ道が緑になる（<b>✓ 進んだ</b> で手動でも付け外しできる）。</p>
-  <div class="fltools"><button id="flRoot">+ 起点</button><button id="flUndo" disabled>↶ UNDO</button><span class="flkey">実際に進んだ道</span></div>
+  <div class="fltools"><button id="flRoot">+ 起点</button><button id="flUndo" title="Ctrl+Z（やり直しは Ctrl+Y）" disabled>↶ UNDO</button><span class="flkey">実際に進んだ道</span></div>
   <div class="flbox" id="flBox"><div class="fc" id="fc"></div></div>
  </section>
  <section class="screen" data-screen="memo" hidden>
@@ -823,6 +838,7 @@ for(const x of S.exps){if(typeof x.draft!=='string')x.draft=x.route||'';x.doneIx
 let E=S.exps.find(x=>x.id===S.active)||S.exps[0];S.active=E.id;
 const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
 setBarH();addEventListener('resize',setBarH);
+new ResizeObserver(()=>document.documentElement.style.setProperty('--exh',$('exHead').offsetHeight+'px')).observe($('exHead'));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- route parsing ---------- */
@@ -951,7 +967,7 @@ function closeAdd(){$('addSheet').hidden=true;$('runAdd').focus({preventScroll:t
 function commitAdd(){const t=clean($('adT').value);if(!t){$('adT').focus();toast('工程名を入れてください');return}
   const d=parseDur($('adD').value||'');if(isNaN(d)){$('adD').focus();toast('時間を読めません（30 / 1h30m / 90s）');return}
   const same=E.draft===E.route,r=insertStep(E.route,t,d||0,adWhere,E.cur,$('adN').value);
-  E.route=r.text;if(same)E.draft=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);
+  runSnap(`「${t}」の追加`);E.route=r.text;if(same)E.draft=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);
   if(R.steps.length&&r.idx<=E.cur)E.cur++;
   R=P(E);if(!R.steps[E.cur]){E.cur=0}if(R.steps.length===1){E.remain=R.steps[0].sec;E.endAt=null;E.fired=false}
   save();$('addSheet').hidden=true;renderRun();
@@ -1036,7 +1052,7 @@ function flAdd(id){flSnap();const x=id&&fGet(id),n=fNew(),l=x?x.n.k:flow();l.pus
 function flRun(){const chain=[];let n=fGet(flN).n;while(n&&!n.to){if(n.t.trim())chain.push(n);n=n.k.length===1?n.k[0]:null}
   if(!chain.length){toast('操作を入れてください');$('flT').focus();return}
   const same=E.draft===E.route,none=!R.steps.length;let at=E.cur;
-  for(const c of chain){const r=insertStep(E.route,c.t,c.d||0,'next',at);E.route=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);at=r.idx;c.r=true;delete c.g}
+  runSnap('FLOW から RUN への追加',{nodes:chain.map(c=>c.id)});for(const c of chain){const r=insertStep(E.route,c.t,c.d||0,'next',at);E.route=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);at=r.idx;c.r=true;delete c.g}
   if(same)E.draft=E.route;R=P(E);flSync();if(none){E.cur=0;E.remain=R.steps[0].sec;E.endAt=null;E.fired=false}
   closeFlow();tick();renderExps();toast(`RUN に ${chain.length} 工程を追加`+(none?'':`（「${R.steps[E.cur].title}」の次）`)+(same?'':' · ROUTE の未適用の編集はそのまま'))}
 $('fc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -1044,7 +1060,7 @@ $('fc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
   if(d.fp)flAdd(d.fp);else if(d.flC)openFlow(d.flC,'c');else if(d.fn)openFlow(d.fn)});
 for(const[ev,on]of[['pointerover',1],['focusin',1],['pointerout',0],['focusout',0]])$('fc').addEventListener(ev,e=>{const j=e.target.closest('.jump');if(j)$('fc').querySelector(`[data-fn="${j.dataset.to}"]`)?.classList.toggle('hit',!!on)});
 $('flRoot').onclick=()=>flAdd();
-$('flUndo').onclick=()=>{if(!flHist.length)return;E.flow=JSON.parse(flHist.pop());flSave()};
+$('flUndo').onclick=()=>flowMove(true);
 $('flC').addEventListener('input',()=>{fGet(flN).n.c=$('flC').value.trim();flChips();flSave()});
 $('flT').addEventListener('input',()=>{const n=fGet(flN).n,c=COMMON.find(x=>x[0]===$('flT').value);n.t=$('flT').value;delete n.r;if(c){n.d=c[1];$('flD').value=durText(c[1])}flSave()});
 $('flD').addEventListener('input',()=>{const v=parseDur($('flD').value||'');$('flD').classList.toggle('bad',isNaN(v));if(!isNaN(v)){fGet(flN).n.d=v||0;flSave()}});
@@ -1117,17 +1133,35 @@ function toggle(){
 }
 function adjust(d){if(E.endAt)E.endAt+=d*1000;else E.remain=remain()+d;if(remain()>0)E.fired=false;save();tick()}
 function logDone(ix){if(!S.opt.log||!ix.length)return;const line=`[${hhmm()}] ${ix.map(i=>R.steps[i].title+(R.steps[i].sec?` (${fmtD(R.steps[i].sec)})`:'')).join('; ')} - done`;
-  E.memo=(E.memo&&!E.memo.endsWith('\n')?E.memo+'\n':E.memo)+line;$('memo').value=E.memo}
+  E.memo=(E.memo&&!E.memo.endsWith('\n')?E.memo+'\n':E.memo)+line;$('memo').value=E.memo;const h=runHist[runTop(runHist,E.id)];if(h)h.line=line}
 /* まとめて完了にし、次の未完了へ進む（完了済みの工程は飛ばす） */
-function finish(ix){const add=ix.filter(i=>!E.doneIx.includes(i));E.doneIx.push(...add);flSync();logDone(add);
+function finish(ix){runSnap(ix.length>1?'ここまで完了':`「${R.steps[ix[0]].title}」の完了`);const add=ix.filter(i=>!E.doneIx.includes(i));E.doneIx.push(...add);flSync();logDone(add);
   const was=E.cur,n=nextIx(E,R);if(n<0){E.endAt=null;E.remain=0;save();renderRun();toast('ROUTE COMPLETE')}
   else{setStep(n);if(n<was)toast(`未完了の「${R.steps[n].title}」に戻りました`)}
   return add.length}
+/* RUN の取り消し・やり直し（Ctrl+Z / Ctrl+Y）。実験ごとに、操作の直前の状態を覚える */
+let runHist=[],runRedo=[];
+const rPick=()=>({route:E.route,cur:E.cur,doneIx:[...E.doneIx],remain:E.remain,endAt:E.endAt,fired:E.fired}),rKey=()=>JSON.stringify([E.route,E.cur,E.doneIx]);
+function runSnap(label,x={}){runHist.push({id:E.id,label,s:rPick(),...x});if(runHist.length>80)runHist.shift()}
+const runTop=(l,id)=>l.findLastIndex(h=>S.exps.some(x=>x.id===h.id)&&(!id||h.id===id));
+function runMove(back,id,quiet){const from=back?runHist:runRedo,i=runTop(from,id),none=back?'取り消す操作はありません':'やり直す操作はありません';if(i<0){toast(none);return false}
+  const h=from[i],ex=S.exps.find(x=>x.id===h.id);let ok=true;
+  withExp(ex,()=>{if(!back&&h.key!==rKey()){runRedo=runRedo.filter(x=>x.id!==ex.id);ok=false;return}
+    const c=rPick(),same=E.draft===E.route,done=()=>R.steps.filter((_,i)=>E.doneIx.includes(i)).map(s=>s.title),was=done();
+    Object.assign(E,h.s,{doneIx:[...h.s.doneIx]});if(same&&!h.apply)E.draft=E.route;R=P(E);
+    if(h.nodes)for(const x of fAll())if(h.nodes.includes(x.n.id)){if(back){delete x.n.r;delete x.n.g}else x.n.r=true}
+    for(const t of done()){const k=was.indexOf(t);if(k>=0)was.splice(k,1)}was.forEach(flUnsync);flSync();
+    if(h.line){const m=E.memo,k=m.lastIndexOf(h.line);if(!back)E.memo=(m&&!m.endsWith('\n')?m+'\n':m)+h.line;else if(k>=0){const a=k>0&&m[k-1]==='\n'?k-1:k;E.memo=m.slice(0,a)+m.slice(k+h.line.length+(a===k&&m[k+h.line.length]==='\n'?1:0))}$('memo').value=E.memo}
+    from.splice(i,1);(back?runRedo:runHist).push({...h,s:c,key:back?rKey():undefined});save()});
+  if(!ok){toast(none);return false}
+  if(quiet)return true;const scr=document.querySelector('.screen:not([hidden])')?.dataset.screen;tick();renderExps();
+  if(scr==='run'){renderRun();showCur()}if(scr==='board')renderBoard();
+  toast(`${back?'↶ 取り消し':'↷ やり直し'}：${h.label}`+(scr==='board'?` · ${ex.name}`:''));return true}
 function complete(){if(step())finish([E.cur])}
 function finishTo(){const ix=R.steps.map((_,i)=>i).filter(i=>i<=E.cur),c=finish(ix);if(nextIx(E,R)>=0||!E.doneIx.includes(E.cur))toast(`${c} 工程をまとめて完了にしました`)}
 /* 工程の左の印：1つだけ完了／未完了を切り替える。ほかの工程とタイマーには触らない */
-function toggleDone(i){if(E.doneIx.includes(i)){E.doneIx=E.doneIx.filter(x=>x!==i);flUnsync(R.steps[i].title);save();renderRun();return}
-  if(i===E.cur){complete();return}E.doneIx.push(i);flSync();logDone([i]);save();renderRun()}
+function toggleDone(i){if(E.doneIx.includes(i)){runSnap(`「${R.steps[i].title}」を未完了に`);E.doneIx=E.doneIx.filter(x=>x!==i);flUnsync(R.steps[i].title);save();renderRun();return}
+  if(i===E.cur){complete();return}runSnap(`「${R.steps[i].title}」の完了`);E.doneIx.push(i);flSync();logDone([i]);save();renderRun()}
 
 /* ---------- render ---------- */
 function crumbHTML(st){
@@ -1208,7 +1242,7 @@ function moveStep(i,t,after){
   const a=f[i],b=f[t],before=serialize(m);a.l.splice(a.l.indexOf(a.n),1);b.l.splice(b.l.indexOf(b.n)+(after?1:0),0,a.n);
   const text=serialize(m);if(text===before)return false;
   const o=flatSteps(m).map(x=>x.n),at=k=>o.indexOf(f[k].n);
-  E.route=text;if(same)E.draft=text;E.doneIx=E.doneIx.map(at);E.cur=at(E.cur);R=P(E);save();renderRun();
+  runSnap(`「${a.n.t}」の移動`);E.route=text;if(same)E.draft=text;E.doneIx=E.doneIx.map(at);E.cur=at(E.cur);R=P(E);save();renderRun();
   const li=$('steps').querySelector(`button[data-i="${at(i)}"]`)?.closest('.sr');pulse(li,'glowing',1400);
   toast(`「${a.n.t}」を ${at(i)+1} 番目へ`+(same?'':' · ROUTE の未適用の編集はそのまま'));return at(i)}
 const noteOpen=new Set();
@@ -1335,8 +1369,8 @@ $('sheet').addEventListener('click',e=>{if(e.target===$('sheet')){closeSheet();r
   if(a==='ok'){closeSheet();return}
   if(a==='del'){const{list,i}=parentOf(shP),n=list[i];list.splice(i,1);shP=null;$('sheet').hidden=true;commit();toast(`「${n.t||'工程'}」を削除しました · UNDO で戻せます`);return}
   if(a==='dup'){const{list,i,ppath}=parentOf(shP);list.splice(i+1,0,structuredClone(list[i]));shP=(ppath?ppath+'.':'')+(i+1);commit();toast('複製しました（いま開いているのは複製）');openSheetKeep();return}
-  if(a==='up'||a==='down'){const np=move(shP,a==='up'?-1:1);if(np===null){toast('これ以上は動かせません');return}shP=np;commit();openSheetKeep();return}
-  if(a==='prev'||a==='next'){const np=hop(shP,a==='prev'?-1:1);if(np===null){toast('隣の Phase がありません');return}shP=np;commit();openSheetKeep()}});
+  if(a==='up'||a==='down'){const np=move(shP,a==='up'?-1:1);if(np===null){toast('これ以上は動かせません');return}if(hist[hist.length-1]!==E.draft)snap();shP=np;commit();openSheetKeep2(np);return}
+  if(a==='prev'||a==='next'){const np=hop(shP,a==='prev'?-1:1);if(np===null){toast('隣の Phase がありません');return}if(hist[hist.length-1]!==E.draft)snap();shP=np;commit();openSheetKeep2(np)}});
 function openSheetKeep(){const p=shP;if(hist.length)hist.pop();openSheet(p)}
 /* 隣の Phase（同じ段階の工程群、なければ隣の段階の工程群）へ移す */
 function phaseList(){const out=[];(function w(l,p,d){l.forEach((n,i)=>{const q=p===''?String(i):p+'.'+i;if(n.g){if(n.k.some(c=>!c.g)||!n.k.some(c=>c.g))out.push(q);w(n.k,q,d+1)}})})(M,'',0);return out}
@@ -1362,7 +1396,7 @@ $('cv').addEventListener('click',e=>{if(drag.moved)return;const c=e.target.close
     if(a==='stage'){g.k.push({t:'Stage '+(g.k.filter(x=>x.g).length+1),g:true,k:[{t:'Reaction',g:true,k:[]}]})}
     if(a==='phase'){g.k.push({t:b.dataset.name,g:true,k:[]})}
     commit()}});
-function openSheetKeep2(p){openSheet(p);if(hist.length>1&&hist[hist.length-1]===hist[hist.length-2])hist.pop()}
+function openSheetKeep2(p){openSheet(p);if(hist.length>1)hist.pop()} /* 追加と名前の入力を、1回の取り消しにまとめる */
 $('cv').addEventListener('keydown',e=>{const c=e.target.closest('[data-card]');if(c&&(e.key==='Enter'||e.key===' ')&&e.target===c){e.preventDefault();openSheet(c.dataset.p)}
   if(e.target.matches('input.nm')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 let nmSnap=null;
@@ -1379,7 +1413,7 @@ $('cv').addEventListener('pointermove',e=>{if(drag.p===null)return;
     drag.ghost=drag.card.cloneNode(true);drag.ghost.classList.add('ghost');drag.ghost.removeAttribute('data-card');document.body.appendChild(drag.ghost);drag.card.classList.add('drag');
     drag.line=document.createElement('div');drag.line.className='drop'}
   drag.ghost.style.left=(e.clientX-30)+'px';drag.ghost.style.top=(e.clientY-20)+'px';
-  const top=(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barh'))||56)+40,bot=innerHeight-(document.querySelector('.dock')?.offsetHeight||70)-30;
+  const top=Math.max(document.querySelector('.bar').offsetHeight,$('exHead').getBoundingClientRect().bottom)+40,bot=innerHeight-(document.querySelector('.dock')?.offsetHeight||70)-30;
   clearInterval(drag.as);if(e.clientY<top||e.clientY>bot){const d=e.clientY<top?-14:14;drag.as=setInterval(()=>scrollBy(0,d),16)}
   const el=document.elementFromPoint(e.clientX,e.clientY),zone=el?.closest('[data-drop]');drag.zone=zone||null;
   if(!zone){drag.line.remove();return}
@@ -1415,7 +1449,7 @@ function matchSteps(a,b){const map=a.map(()=>-1),used=new Set(),key=x=>x.path.co
   return map}
 function applyDraft(){const p=parse(E.draft);if(!p.steps.length){toast('工程が1つもありません');return}
   const map=matchSteps(R.steps,p.steps),c=E.cur,had=R.steps.length;
-  E.route=E.draft;R=p;E.doneIx=E.doneIx.map(i=>map[i]??-1).filter(i=>i>=0).sort((x,y)=>x-y);
+  if(E.route!==E.draft)runSnap('ROUTE の APPLY',{apply:true});E.route=E.draft;R=p;E.doneIx=E.doneIx.map(i=>map[i]??-1).filter(i=>i>=0).sort((x,y)=>x-y);
   const ni=had?map[c]:-1;
   if(ni>=0){E.cur=ni;if(!E.endAt&&E.remain>p.steps[ni].sec)E.remain=p.steps[ni].sec;save();toast('ROUTE APPLIED · 進行中の工程はそのまま')}
   else{ /* 今の工程が消えた：その場所から先の未完了へ */
@@ -1453,7 +1487,7 @@ let phEnd=null;
 function putPhrase(t,from,to){const ta=$('memo'),v=ta.value;from??=ta.selectionStart;to??=ta.selectionEnd;
   let x=expand(t);const pre=from&&!/\s$/.test(v.slice(0,from))?' ':'';x=pre+x;
   const c=x.indexOf('{_}');x=x.replace(/\{_\}/g,'');
-  ta.setRangeText(x,from,to,'end');phEnd=null;if(c>=0){const p=from+c;ta.setSelectionRange(p,p);phEnd=ta.value.length-(v.length-to)}
+  ta.focus();putIn(ta,x,from,to);phEnd=null;if(c>=0){const p=from+c;ta.setSelectionRange(p,p);phEnd=ta.value.length-(v.length-to)}
   ta.focus();E.memo=ta.value;save();memoStat()}
 function renderPhr(){
   $('phr').innerHTML=S.phrases.length?S.phrases.map((p,i)=>`<button data-ph="${i}" title="${esc(p.text)}">${p.key?`<b>//${esc(p.key)}</b>`:''}<span>${esc(p.text.replace(/\{_\}/g,'…'))}</span></button>`).join(''):'<span class="muted small">定型文はまだありません。EDIT から追加できます。</span>';
@@ -1463,7 +1497,7 @@ function renderPed(){
 }
 const tryExpand=()=>{const ta=$('memo'),a=ta.selectionStart;if(a!==ta.selectionEnd)return false;const m=ta.value.slice(0,a).match(/\/\/([A-Za-z0-9_-]+)$/);
   const p=m&&S.phrases.find(x=>x.key&&x.key.toLowerCase()===m[1].toLowerCase());if(!p)return false;
-  const from=a-m[0].length;ta.setRangeText('',from,a,'end');putPhrase(p.text,from,from);return true};
+  const from=a-m[0].length;putPhrase(p.text,from,a);return true};
 let issues=[];
 function check(){
   const text=$('memo').value,known=new Set([...S.dict,...S.ignore].map(x=>x.toLowerCase()));
@@ -1488,14 +1522,18 @@ function replaceWord(w,to){const ta=$('memo');ta.value=ta.value.replace(new RegE
 function insert(s){const ta=$('memo'),a=ta.selectionStart,b=ta.selectionEnd,v=ta.value;
   let pre=(s==='℃'&&/\d$/.test(v.slice(0,a)))?' ':'';
   if(s==='→'||s==='←'){if(a&&!/\s$/.test(v.slice(0,a)))pre=' ';s=s+(/^\s/.test(v.slice(b))?'':' ')}
-  ta.setRangeText(pre+s,a,b,'end');ta.focus();E.memo=ta.value;save();memoStat()}
+  ta.focus();putIn(ta,pre+s,a,b);E.memo=ta.value;save();memoStat()}
 const REP=[[/->$/,' → '],[/<-$/,' ← '],[/;u$/,'↑'],[/;d$/,'↓'],[/;x$/,'×'],[/(\d);c$/,'$1 ℃'],[/;c$/,'℃'],[/;t$/,()=>`[${hhmm()}] `]];
+let repBusy=false;
+/* 欄の中の書き換え。ブラウザの取り消し履歴に残るよう、打ち込みと同じ扱いで入れる */
+function putIn(ta,text,a,b){if(document.activeElement===ta){ta.setSelectionRange(a,b);repBusy=true;let ok=false;try{ok=document.execCommand(text?'insertText':'delete',false,text)}catch(e){}repBusy=false;if(ok)return}ta.setRangeText(text,a,b,'end')}
+document.addEventListener('input',e=>{if(repBusy)e.stopImmediatePropagation()},true);
 function autoRep(e){const isMemo=e.target.id==='memo';if(isMemo&&e.inputType==='insertText'&&e.data===' '){const ta=$('memo'),a=ta.selectionStart;
   if(/\/\/[A-Za-z0-9_-]+ $/.test(ta.value.slice(0,a))){ta.setRangeText('',a-1,a,'end');if(tryExpand())return;ta.setRangeText(' ',ta.selectionStart,ta.selectionStart,'end')}}
   if(!S.opt.auto||e.inputType!=='insertText')return;const ta=e.target,a=ta.selectionStart;if(a==null||a!==ta.selectionEnd)return;
-  const before=ta.value.slice(0,a);if(e.data===' '&&/[→←]  $/.test(before)){ta.setRangeText('',a-1,a,'end');return}
+  const before=ta.value.slice(0,a);if(e.data===' '&&/[→←]  $/.test(before)){putIn(ta,'',a-1,a);return}
   for(const[re,to]of REP){if(!isMemo&&ta.id!=='expNote'&&to instanceof Function)continue;const m=before.match(re);if(m){const rep=typeof to==='function'?to():m[0].replace(re,to);
-    ta.setRangeText(rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a,'end');break}}}
+    putIn(ta,rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a);break}}}
 /* ROUTE・工程追加でも記号の置き換え（各欄の input 処理より先に書き換える） */
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='memo'||!t.matches?.('textarea,input:not([type]),input[type=text]'))return;
   if(t.closest('[data-screen=route],#sheet,#addSheet,#flSheet,#xNote')&&!t.matches('#shD,#adD,#flD'))autoRep(e)},true);
@@ -1536,8 +1574,9 @@ $('branches').addEventListener('click',e=>{const b=e.target.closest('.branch');i
 
 /* ---------- events ---------- */
 $('go').onclick=toggle;$('plus').onclick=()=>adjust(60);$('minus').onclick=()=>adjust(-60);
-$('reset').onclick=()=>{E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun()};
-$('prev').onclick=()=>setStep(E.cur-1);$('done').onclick=complete;
+$('reset').onclick=()=>{runSnap('RESET');E.endAt=null;E.remain=step()?.sec??0;E.fired=false;save();renderRun()};
+const goStep=i=>{runSnap('工程の切り替え');setStep(i)};
+$('prev').onclick=()=>goStep(E.cur-1);$('done').onclick=complete;
 $('expNote').addEventListener('input',()=>{E.note=$('expNote').value;save();fitNote()});
 addEventListener('resize',fitNote);document.fonts?.ready?.then(fitNote);
 $('runTo').onclick=finishTo;
@@ -1566,14 +1605,36 @@ $('steps').addEventListener('keydown',e=>{const h=e.target.closest('.sh'),d=e.ke
   const i=+h.dataset.h,t=i+d;if(!R.steps[t])return;const same=R.steps[i].path.join('\n')===R.steps[t].path.join('\n');
   /* 段階・Phase の境目では、まず隣の Phase へ入る */
   const n=moveStep(i,t,same?d>0:d<0);if(n!==false){const x=$('steps').querySelector(`.sh[data-h="${n}"]`);x.focus({preventScroll:true});x.scrollIntoView({block:'nearest'})}});
-$('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)setStep(+b.dataset.i)};
+$('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)goStep(+b.dataset.i)};
 let tSnap=false;
 $('routeText').addEventListener('focus',()=>{tSnap=false});
 $('routeText').addEventListener('input',()=>{if(!tSnap){snap();tSnap=true}E.draft=$('routeText').value;save();renderTree()});
 $('modeCard').onclick=()=>setMode('card');$('modeVis').onclick=()=>setMode('vis');$('modeTxt').onclick=()=>setMode('txt');
 $('routeApply').onclick=applyDraft;
 $('revert').onclick=()=>{snap();E.draft=E.route;save();setMode(mode);toast('適用済みのルートに戻しました · UNDO で取り消せます')};
-$('undo').onclick=()=>{if(!hist.length)return;E.draft=hist.pop();save();tSnap=false;setMode(mode)};
+/* やり直しは、取り消した直後の状態から何も変えていないときだけ効く */
+let redo=[],flRedo=[];
+function routeMove(back){while(back&&hist.length&&hist[hist.length-1]===E.draft)hist.pop();
+  const r=redo[redo.length-1];if(back?!hist.length:!r||r.at!==E.draft||r.id!==E.id){if(!back)redo=[];toast(back?'取り消す編集はありません':'やり直す編集はありません');$('undo').disabled=!hist.length;return}
+  const was=E.draft;if(back){E.draft=hist.pop();redo.push({id:E.id,at:E.draft,to:was})}else{redo.pop();hist.push(was);E.draft=r.to}
+  save();tSnap=false;editing=null;nmSnap=null;setMode(mode)}
+$('undo').onclick=()=>routeMove(true);
+const flIn=(l,ids)=>{let f=false;(function w(k){for(const n of k){if(n.r&&ids.includes(n.id))f=true;if(n.k)w(n.k)}})(l);return f};
+function flowMove(back){const was=JSON.stringify(flow()),r=flRedo[flRedo.length-1];
+  if(back?!flHist.length:!r||r.at!==was||r.id!==E.id){if(!back)flRedo=[];toast(back?'取り消す編集はありません':'やり直す編集はありません');return}
+  const to=back?flHist.pop():(flRedo.pop(),r.to);
+  /* RUN に入れた操作の取り消しなら、RUN 側も一緒に戻す */
+  const l=back?runHist:runRedo,h=l[runTop(l,E.id)];if(h?.nodes&&flIn(JSON.parse(was),h.nodes)===back&&flIn(JSON.parse(to),h.nodes)!==back)runMove(back,E.id,true);
+  E.flow=JSON.parse(to);if(back)flRedo.push({id:E.id,at:to,to:was});else flHist.push(was);flSave();tick();renderExps()}
+/* Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）。文字を打っている欄では、まずブラウザの1文字ずつの取り消しに任せ、戻すものがなければ画面の操作を取り消す */
+let focV='';document.addEventListener('focusin',e=>{focV=e.target.value},true);
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing||(k!=='z'&&k!=='y'))return;
+  const back=k==='z'&&!e.shiftKey,scr=document.querySelector('.screen:not([hidden])')?.dataset.screen,t=e.target;
+  if(document.querySelector('.sheet:not([hidden])')||sd.i!==null||drag.p!==null)return;
+  const act={run:()=>runMove(back,E.id),board:()=>runMove(back),route:()=>routeMove(back),flow:()=>flowMove(back)}[scr];if(!act)return;
+  if(t.matches?.('input,textarea')){if(!t.closest('[data-screen=route]'))return;const v=t.value;
+    if(!back||v!==focV){setTimeout(()=>{if(t.isConnected&&document.activeElement===t&&t.value===v)act()},0);return}}
+  e.preventDefault();act()});
 document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b)insert(b.dataset.ins)});
 $('phr').onclick=e=>{const b=e.target.closest('[data-ph]');if(b)putPhrase(S.phrases[b.dataset.ph].text)};
 const openPed=on=>{$('phPanel').hidden=!on;$('phEdit').setAttribute('aria-expanded',on);$('phEdit').textContent=on?'CLOSE':'EDIT';if(on)renderPed()};

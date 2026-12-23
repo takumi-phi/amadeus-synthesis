@@ -485,6 +485,38 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.reload();await q.waitForTimeout(2300);ok((await q.inputValue('#expNote'))===v,`実験メモ ${w}px：再読込後も残る`);
     await q.click('#tabs [data-tab="board"]');await q.waitForTimeout(300);ok((await q.textContent('#board .bx-note')).startsWith('SM 1.2 g')&&await q.isHidden('#xNote'),`実験メモ ${w}px：BOARD のカードに出る`);
     ok(!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`実験メモ ${w}px：エラーなし・はみ出しなし `+errs.join(' '));await q.close()}});
+  // ROUTE：実験の切り替えと EXP NOTE が上に残る
+  for(const [w,h] of [[1366,768],[1024,768],[390,844]])job(async()=>{const q=await rawPage({viewport:{width:w,height:h}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`ROUTE 固定 ${w}px：`;
+    const X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:'',note:'SM 1.2 g\nlot 0423\n3\n4\n5'});
+    await seedPg(q,{v:2,active:'e1',exps:[X(1,'Exp 1'),X(2,'B batch'),X(3,'C'),X(4,'D long name batch'),X(5,'E long name batch')]});await q.goto(url+'#route');await q.waitForTimeout(2500);
+    const see=()=>q.evaluate(()=>{const v=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(t)};return{y:Math.round(scrollY),ok:['#exps .ex','#expNote','#flLink','#routeApply'].map(v),h:document.getElementById('exHead').offsetHeight,wide:document.documentElement.scrollWidth}});
+    for(const m of ['Card','Vis','Txt']){await q.click('#mode'+m);await q.evaluate(()=>scrollTo(0,document.body.scrollHeight/2));await q.waitForTimeout(200);const r=await see();ok((r.y>60||m==='Txt')&&r.ok.every(Boolean)&&r.wide<=w&&r.h<(w<900?140:90),T+m+' 途中までスクロールしても見えて押せる '+JSON.stringify(r));if(m==='Card'&&process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-pin-${w}.png`})}
+    await q.click('#modeVis');await q.evaluate(()=>scrollTo(0,document.body.scrollHeight));await q.evaluate(()=>document.querySelector('#ve .ti').focus());await q.waitForTimeout(300);
+    ok(await q.evaluate(()=>document.activeElement.getBoundingClientRect().top>=document.getElementById('exHead').getBoundingClientRect().bottom-1),T+'入力欄に移っても固定部分の下に隠れない');
+    await q.click('#modeCard');await q.evaluate(()=>scrollTo(0,300));await q.click('#exps .ex:has-text("B batch")');await q.waitForTimeout(200);ok(await q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).active==='e2'&&document.getElementById('exHead').getBoundingClientRect().top>=0),T+'スクロールしたまま切り替えられる');
+    ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
+  // Ctrl+Z / Ctrl+Y
+  job(async()=>{const q=await rawPage({viewport:{width:1366,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T='Ctrl+Z：';
+    const RT='Route A\n  Stage 1\n    Reaction\n      A | 10\n      B | 5\n      C | 7';
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RT,draft:RT,cur:0,doneIx:[],remain:null,endAt:null,memo:'first'},{id:'e2',name:'Two',route:RT,draft:RT,cur:0,doneIx:[],remain:null,endAt:null,memo:''}]});
+    await q.goto(url+'#run');await q.waitForTimeout(2400);const ex=(i=0)=>q.evaluate(i=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[i],i),Z=()=>q.keyboard.press('Control+z'),Y=()=>q.keyboard.press('Control+y');
+    await q.click('#go');await q.waitForTimeout(1300);const end=(await ex()).endAt;await q.click('#done');let e=await ex();const line=e.memo;await Z();e=await ex();
+    ok(end&&e.endAt===end&&e.cur===0&&!e.doneIx.length&&e.memo==='first'&&/^9:5|^09:5/.test(await q.textContent('#time')),T+'押し間違えた COMPLETE が、計測と MEMO の記録ごと戻る '+JSON.stringify([e.cur,e.doneIx,e.memo]));
+    await Y();e=await ex();ok(e.cur===1&&e.doneIx.join()==='0'&&e.memo===line&&!e.endAt,T+'Ctrl+Y でやり直し');await Z();
+    await q.click('#go');await q.locator('#steps .sh').nth(2).focus();await q.keyboard.press('ArrowUp');await q.click('.ck[data-c="1"]');await q.keyboard.press('Escape');e=await ex();const moved=e.route;await Z();await Z();e=await ex();ok(moved!==RT&&e.route===RT&&e.draft===RT&&!e.doneIx.length,T+'完了の印と入れ替えを順に取り消す');
+    await q.click('#runAdd');await q.fill('#adT','X');await q.click('[data-ad=ok]');await Z();e=await ex();ok(e.route===RT&&(await q.$$eval('#steps .sr',x=>x.length))===3,T+'+ STEP の取り消し');
+    await Y();await Z();await q.click('#steps button[data-i="2"]');await Y();ok((await ex()).cur===2&&(await q.textContent('#toast')).includes('やり直す操作はありません'),T+'別の操作をしたら古いやり直しは効かない');
+    await q.click('#expNote');await q.keyboard.type('ab;c');const n0=await q.inputValue('#expNote');await Z();const n1=await q.inputValue('#expNote');ok(n0==='ab℃'&&n1!==n0&&(await ex()).cur===2,T+'EXP NOTE では文字だけが戻る '+JSON.stringify([n0,n1]));for(let i=0;i<8;i++)await Z();ok((await q.inputValue('#expNote'))===''&&(await ex()).note===''&&(await ex()).cur===2,T+'文字を戻し切っても RUN は動かない');
+    await q.click('#tabs [data-tab=board]');await q.waitForTimeout(300);await q.click('.bx[data-ex=e2] [data-bx=done]');await q.waitForTimeout(100);const d2=(await ex(1)).doneIx.length;await Z();ok(d2===1&&!(await ex(1)).doneIx.length&&(await ex(0)).cur===2,T+'BOARD では最後に触った実験が戻る');
+    await q.click('#tabs [data-tab=memo]');await q.waitForTimeout(300);const m0=await q.inputValue('#memo');await q.click('#memo');await q.keyboard.press('Control+End');await q.locator('#phr button').first().click();const m1=await q.inputValue('#memo');await Z();ok(m1!==m0&&(await q.inputValue('#memo'))===m0&&(await ex()).memo===m0,T+'MEMO の定型文');
+    // ROUTE
+    await q.click('#tabs [data-tab=route]');await q.waitForTimeout(300);await q.click('#modeCard');await q.locator('#cv .addc').first().click();await q.fill('#shT','New one');await q.click('[data-sh=ok]');const d1=(await ex()).draft;await Z();ok(d1.includes('New one')&&(await ex()).draft===RT,T+'ROUTE のカード追加');await Y();ok((await ex()).draft===d1,T+'ROUTE のやり直し');await Z();
+    await q.click('#modeVis');await q.locator('#ve .ti').first().click();await q.keyboard.press('End');await q.keyboard.type('zz');ok((await ex()).draft.includes('Azz'),'(準備) '+T);await Z();await Z();await Z();ok((await ex()).draft===RT,T+'LIST の欄でも打った文字が戻る');
+    await q.click('#modeTxt');await q.click('#routeText');await q.keyboard.press('Control+End');await q.keyboard.type(' 5;c');const t1=(await ex()).draft;for(let i=0;i<6&&(await ex()).draft!==RT;i++){await Z();await q.waitForTimeout(30)}ok(t1.endsWith('5 ℃')&&(await ex()).draft===RT,T+'TEXT でも戻る '+JSON.stringify((await ex()).draft.slice(-8)));
+    // FLOW
+    await q.evaluate(()=>document.activeElement.blur());await q.click('#flLink');await q.waitForTimeout(300);await q.click('[data-f0="new"]');await q.fill('#flT','Warm');await q.click('#flRun');await q.waitForTimeout(100);e=await ex();ok(e.route.includes('Warm')&&e.flow[0].r,'(準備) FLOW から RUN へ');
+    await Z();e=await ex();ok(!e.route.includes('Warm')&&!e.flow.length,T+'FLOW の追加と RUN に入れた工程が一緒に戻る '+JSON.stringify(e.flow));await Y();e=await ex();ok(e.route.includes('Warm')&&e.flow[0]?.r===true,T+'FLOW のやり直し');
+    ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // FLOW：条件分岐
   for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`FLOW ${w}px：`;
     const RT='Route A\n  Stage 1\n    Reaction\n      Dissolve SM in EtOH | 10\n      Cool | 5';
