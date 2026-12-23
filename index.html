@@ -96,7 +96,12 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 /* BOARD：実験を並べて一覧 */
 body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not([hidden])) main{max-width:1440px}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:6px}
-.bx{border:1px solid var(--line);border-radius:6px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--panel);min-width:0;transition:border-color .3s}
+.bx{border:1px solid var(--line);border-radius:6px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--panel);min-width:0;position:relative;transition:border-color .2s,background .2s}
+/* カード全体が、名前のリンクの押せる範囲。操作ボタンの列だけ手前に出す */
+.bx-go{color:inherit;text-decoration:none;outline:none}.bx-go::after{content:"";position:absolute;inset:0;border-radius:6px;z-index:1}
+.bx-go:focus-visible::after{outline:2px solid var(--accent);outline-offset:1px}
+.bx:has(.bx-go:active){background:var(--soft)}
+@media (hover:hover){.bx:has(.bx-go:hover){border-color:var(--accent)}}
 .bx.s-on{border-color:#3a1a22}
 .bx.s-run{border-color:var(--soft)}
 .bx.s-up{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
@@ -121,11 +126,9 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .bx-step .nxt{font-size:13px;color:var(--fg);opacity:.8;overflow-wrap:anywhere}
 .bx .segs{margin:0}
 .bx-meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.bx-ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px}
-.bx-ctl button,.bx-ctl a{min-height:40px;padding:4px 8px;font-size:13px;letter-spacing:.08em;white-space:nowrap}
-.bx-ctl a{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;color:var(--muted);text-decoration:none;padding-inline:12px}
-.bx-ctl a:hover{border-color:var(--accent);color:var(--fg)}
-.bx-empty{color:var(--muted);font-size:13px}
+.bx-ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px;position:relative;z-index:2;margin-top:auto}
+.bx-ctl button{min-height:40px;padding:4px 8px;font-size:13px;letter-spacing:.08em;white-space:nowrap}
+.bx-empty{color:var(--muted);font-size:13px;margin:0}.bx-empty b{color:var(--hi);font-weight:400}
 .bx-add{border:1px dashed var(--line);border-radius:6px;min-height:120px;color:var(--muted);letter-spacing:.15em;font-size:13px;background:transparent}
 .ex-board{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:22px;color:var(--muted);text-decoration:none;font-size:15px}
 .ex-board:hover{border-color:var(--accent);color:var(--fg)}
@@ -933,15 +936,15 @@ function renderBoard(){const box=$('board');if(!box)return;
   $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
   box.innerHTML=S.exps.map((e,i)=>{const d=all[i],nx=nextOf(e,d.p);
     return`<article class="bx${d.x.cls?' s-'+d.x.cls:''}${e===E?' s-on':''}" data-ex="${e.id}" data-k="${esc(bxKey(e,d))}" aria-label="${esc(e.name)}">
-    <header><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="badge">${d.badge}</span></header>
+    <header><i class="dot"></i><b><a class="bx-go" data-bx="open" href="#${d.n?'run':'route'}" title="${d.n?'RUN':'ROUTE'} を開く">${esc(e.name||'Untitled')}</a></b><span class="badge">${d.badge}</span></header>
     ${e.note?.trim()?`<div class="bx-note" title="${esc(e.note)}">${esc(e.note.trim())}</div>`:''}
     ${d.n?`<div class="bx-main"><div class="mini"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="prog" cx="50" cy="50" r="44" pathLength="1000" stroke-dasharray="1000" style="stroke-dashoffset:${d.off}"/></svg><span class="mt">${d.time}</span></div>
      <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
     <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
     <div class="bx-meta">${d.meta}</div>
-    <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button><a href="#run" data-bx="open">OPEN</a></div>`
-    :`<p class="bx-empty">ルートはまだありません。</p><div class="bx-ctl"><a href="#route" data-bx="open" style="grid-column:1/-1">ROUTE を組む →</a></div>`}
+    <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button></div>`
+    :`<p class="bx-empty">ルートはまだありません。<b>ROUTE を組む →</b></p>`}
     </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`}
 function updBoard(){for(const c of $('board').querySelectorAll('.bx')){const e=S.exps.find(x=>x.id===c.dataset.ex);if(!e)continue;const d=bxData(e);
   if(c.dataset.k!==bxKey(e,d)){renderBoard();return}

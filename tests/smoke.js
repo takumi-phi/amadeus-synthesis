@@ -198,7 +198,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('.branch[data-to="board"]');await q.waitForTimeout(700);
     ok((await q.evaluate(()=>location.hash))==='#board'&&(await q.$$eval('#board .bx',x=>x.length))===3,'BOARD：メニューから開き、実験が3枚並ぶ');
     ok(await q.$$eval('#board .bx',x=>{const t=x.map(e=>e.offsetTop);return t[0]===t[1]&&t[1]===t[2]}),'BOARD：広い画面では横に並ぶ');
-    const card=n=>`#board .bx:has(b:text-is("${n}"))`;
+    const card=n=>`#board .bx:has(.bx-go:text-is("${n}"))`;
     ok((await q.textContent(card('B batch')+' .bx-step b'))==='Stir'&&(await q.textContent(card('B batch')+' .mt'))==='05:00'&&(await q.textContent(card('Empty'))).includes('ルートはまだありません'),'BOARD：各実験の工程と残り時間');
     await q.click(card('B batch')+' [data-bx="go"]');await q.clock.fastForward('01:00');await q.waitForTimeout(400);
     {const t=[await q.textContent(card('B batch')+' .mt'),await q.textContent(card('B batch')+' .badge')];ok(/^0(4:0\d|3:59)$/.test(t[0])&&t[1]==='RUNNING','BOARD：その場で START し時間が進む '+t.join(' '))}
@@ -209,8 +209,12 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     ok((await q.textContent(card('B batch')+' .bx-step b'))==='Filter'&&(await q.$$eval(card('B batch')+' .segs i.d',x=>x.length))===1,'BOARD：COMPLETE で次の工程へ');
     ok(await q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps[1].memo.includes('Stir (5 min) - done')&&d.exps[0].memo==='note 1'}),'BOARD：完了の記録はその実験のメモへ');
     ok((await q.textContent(card('Exp 1')+' .badge'))==='RUNNING','BOARD：他の実験のタイマーはそのまま');
-    await q.click(card('B batch')+' [data-bx="open"]');await q.waitForTimeout(400);
-    ok((await q.evaluate(()=>location.hash))==='#run'&&(await q.textContent('#stepName'))==='Filter','BOARD：OPEN でその実験の RUN へ');
+    ok(!(await q.innerText('#board')).includes('OPEN'),'BOARD：OPEN ボタンはない');
+    {const c=await q.locator(card('B batch')+' .bx-ctl').boundingBox(),g=await q.locator(card('B batch')+' [data-bx="go"]').boundingBox();await q.mouse.click(g.x+g.width+3,c.y+c.height/2);await q.waitForTimeout(150);ok((await q.evaluate(()=>location.hash))==='#board','BOARD：ボタンの隙間を押しても移動しない')}
+    if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+'/as-board.png'});
+    {const m=await q.locator(card('B batch')+' .mini').boundingBox();await q.mouse.click(m.x+m.width/2,m.y+m.height/2)}await q.waitForTimeout(400);
+    ok((await q.evaluate(()=>location.hash))==='#run'&&(await q.textContent('#stepName'))==='Filter','BOARD：カードを押すとその実験の RUN へ');
+    await q.goto(url+'#board');await q.waitForTimeout(400);await q.focus(card('B batch')+' .bx-go');await q.keyboard.press('Enter');await q.waitForTimeout(300);ok((await q.evaluate(()=>location.hash))==='#run','BOARD：キーボードでも開ける');
     await q.click('#exps .ex-board');await q.waitForTimeout(400);ok((await q.evaluate(()=>location.hash))==='#board','BOARD：実験バーの ▦ から開く');
     await q.click('#bdAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.goto(url+'#board');await q.waitForTimeout(400);
     ok((await q.$$eval('#board .bx',x=>x.length))===4,'BOARD：+ NEW EXPERIMENT で追加');
@@ -508,6 +512,9 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     ok(await q.evaluate(()=>document.getElementById('memo').getBoundingClientRect().top>=document.querySelector('[data-screen=memo] .tools').getBoundingClientRect().bottom-12),T+'打った行が固定部分の下に隠れない');
     await q.click('#flLink');await q.waitForTimeout(400);await q.evaluate(()=>scrollTo(0,500));await q.waitForTimeout(200);r=await see(['#exps .ex','#expNote','#flLink']);ok(r.y>100&&r.ok.every(Boolean)&&r.wide<=w,T+'FLOW でも残る '+JSON.stringify(r));
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
+  job(async()=>{const q=await rawPage({viewport:{width:390,height:844},hasTouch:true});await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],memo:''},{id:'e2',name:'Empty',route:'',draft:'',cur:0,doneIx:[],memo:''}]});
+    await q.goto(url+'#board');await q.waitForTimeout(3500);await q.locator('.bx[data-ex=e2]').tap();await q.waitForTimeout(400);ok((await q.evaluate(()=>location.hash+JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).active))==='#routee2','BOARD 390px：ルートのない実験はタップで ROUTE へ');
+    await q.goto(url+'#board');await q.waitForTimeout(400);await q.locator('.bx[data-ex=e1] [data-bx=go]').tap();await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash+!!JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0].endAt))==='#boardtrue','BOARD 390px：START は移動せずに効く');await q.close()});
   // Ctrl+Z / Ctrl+Y
   job(async()=>{const q=await rawPage({viewport:{width:1366,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T='Ctrl+Z：';
     const RT='Route A\n  Stage 1\n    Reaction\n      A | 10\n      B | 5\n      C | 7';
