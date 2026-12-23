@@ -177,19 +177,22 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .fllink{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;font-size:11px;letter-spacing:.15em;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .fllink:hover,.fllink[aria-current=page]{color:var(--fg);border-color:var(--accent)}.fllink[aria-current=page]{background:var(--soft)}
 .fllink b{color:var(--hi);font-weight:400;letter-spacing:0}
-/* ROUTE：実験の切り替えと EXP NOTE を上に固定。広い画面では1段に並べる */
+/* ROUTE・MEMO・FLOW：実験の切り替えと EXP NOTE を上に固定。広い画面では1段に並べる */
 @media (min-height:481px){
- html:has([data-screen=route]:not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
- body:has([data-screen=route]:not([hidden])) .exhead{position:sticky;top:var(--barh,56px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin:-24px calc(-1*max(16px,env(safe-area-inset-left))) 16px;padding:8px max(16px,env(safe-area-inset-left))}
- body:has([data-screen=route]:not([hidden])) .exhead>.exps{margin:0 0 4px}
- body:has([data-screen=route]:not([hidden])) .exhead>.xnote{margin:0}
- body:has([data-screen=route]:not([hidden])) #expNote{max-height:64px}
+ html:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead{position:sticky;top:var(--barh,56px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin:-24px calc(-1*max(16px,env(safe-area-inset-left))) 16px;padding:8px max(16px,env(safe-area-inset-left))}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.exps{margin:0 0 4px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.xnote{margin:0}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) #expNote{max-height:64px}
+ html:has([data-screen=memo]:not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + var(--toolh,60px) + 8px)}
+ [data-screen=memo] .tools.tools{top:calc(var(--barh,56px) + var(--exh,0px))}
 }
 @media (min-height:481px) and (min-width:900px){
- body:has([data-screen=route]:not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
- body:has([data-screen=route]:not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
- body:has([data-screen=route]:not([hidden])) .exhead>.xnote{flex:1 1 320px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.xnote{flex:1 1 320px}
 }
+@media (min-height:481px) and (max-width:760px){body:has([data-screen=memo]:not([hidden])) #expNote{max-height:40px}}
 /* ---- FLOW（条件分岐） ---- */
 .fltools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}.fltools button{font-size:13px;letter-spacing:.08em}
 .flbox{overflow:auto;border:1px solid var(--line);border-radius:6px;background:#060608;padding:18px;-webkit-overflow-scrolling:touch}
@@ -423,7 +426,7 @@ code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padd
 .tools button{min-width:48px;font-size:18px;padding:4px 10px}
 .tools .sp{flex:1}
 .tools .txt{font-size:13px;letter-spacing:.2em}
-#memo{min-height:280px;overflow:hidden;scroll-margin-top:calc(var(--barh,56px) + 70px);font:16px/1.7 ui-monospace,Menlo,Consolas,monospace}
+#memo{min-height:280px;overflow:hidden;font:16px/1.7 ui-monospace,Menlo,Consolas,monospace}
 .issues{list-style:none;margin:8px 0 0;padding:0}
 .issues li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid var(--line);padding:6px 0}
 .issues .w{color:var(--hi);text-decoration:underline wavy var(--accent);text-underline-offset:3px;font-family:ui-monospace,Menlo,monospace}
@@ -839,6 +842,7 @@ let E=S.exps.find(x=>x.id===S.active)||S.exps[0];S.active=E.id;
 const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
 setBarH();addEventListener('resize',setBarH);
 new ResizeObserver(()=>document.documentElement.style.setProperty('--exh',$('exHead').offsetHeight+'px')).observe($('exHead'));
+new ResizeObserver(()=>{const h=document.querySelector('[data-screen=memo] .tools').offsetHeight;if(h)document.documentElement.style.setProperty('--toolh',h+'px')}).observe(document.querySelector('[data-screen=memo] .tools'));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- route parsing ---------- */

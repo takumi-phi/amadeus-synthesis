@@ -80,7 +80,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   for(const w of [1100,360]){await p.setViewportSize({width:w,height:800});
     await p.fill('#memo',Array.from({length:60},(_,i)=>'Line '+(i+1)+' stirred.').join('\n'));
     await p.evaluate(()=>scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(200);
-    const t=await p.$eval('[data-screen=memo] .tools',e=>e.getBoundingClientRect().top),bh=await p.$eval('.bar',e=>e.offsetHeight),sc=await p.evaluate(()=>scrollY);
+    const t=await p.$eval('[data-screen=memo] .tools',e=>e.getBoundingClientRect().top),bh=await p.$eval('#exHead',e=>e.getBoundingClientRect().bottom),sc=await p.evaluate(()=>scrollY);
     ok(sc>800&&Math.abs(t-bh)<2,`${w}px メモをスクロールしても記号ボタンが残る`);
     await p.click('.tools [data-ins="℃"]');ok((await p.inputValue('#memo')).includes('℃'),`${w}px スクロール後も記号ボタンで挿入できる`);
     ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=w,`${w}px MEMO 横にはみ出さない`);
@@ -495,6 +495,19 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     ok(await q.evaluate(()=>document.activeElement.getBoundingClientRect().top>=document.getElementById('exHead').getBoundingClientRect().bottom-1),T+'入力欄に移っても固定部分の下に隠れない');
     await q.click('#modeCard');await q.evaluate(()=>scrollTo(0,300));await q.click('#exps .ex:has-text("B batch")');await q.waitForTimeout(200);ok(await q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).active==='e2'&&document.getElementById('exHead').getBoundingClientRect().top>=0),T+'スクロールしたまま切り替えられる');
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
+  // MEMO・FLOW でも実験の切り替えと EXP NOTE が上に残る
+  for(const [w,h] of [[1366,768],[1024,768],[390,844]])job(async()=>{const q=await rawPage({viewport:{width:w,height:h}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`MEMO 固定 ${w}px：`;
+    const mk=(i,d)=>({id:'n'+i+'_'+d,t:'Step '+d,d:0,c:'',k:d?[mk(i,d-1)]:[]}),X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:null,memo:Array.from({length:80},(_,k)=>n+' line '+k).join('\n'),note:'SM 1.2 g\nlot 0423\n3',flow:Array.from({length:12},(_,k)=>mk(k,w<761?9:1))});
+    await seedPg(q,{v:2,active:'e1',exps:[X(1,'Exp 1'),X(2,'B batch'),X(3,'C')]});await q.goto(url+'#memo');await q.waitForTimeout(2500);
+    const see=l=>q.evaluate(l=>{const v=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(t)};return{y:Math.round(scrollY),ok:l.map(v),wide:document.documentElement.scrollWidth}},l);
+    await q.evaluate(()=>scrollTo(0,700));await q.waitForTimeout(200);let r=await see(['#exps .ex','#expNote','#flLink','[data-screen=memo] .tools button','#copyMemo,[data-screen=memo] .tools .primary']);
+    const gap=await q.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return[b('#exHead').top-b('.bar').bottom,b('[data-screen=memo] .tools').top-b('#exHead').bottom,innerHeight-b('[data-screen=memo] .tools').bottom].map(Math.round)});
+    ok(r.y>600&&r.ok.every(Boolean)&&r.wide<=w&&Math.abs(gap[0])<2&&Math.abs(gap[1])<2&&gap[2]>h*.55,T+'スクロールしてもノートと記号ボタンが重ならず見える '+JSON.stringify([r,gap]));if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-memo-${w}.png`});
+    await q.click('#exps .ex:has-text("B batch")');ok((await q.inputValue('#memo')).startsWith('B batch line 0'),T+'スクロールしたまま切り替え');
+    await q.evaluate(()=>{scrollTo(0,0);const m=document.getElementById('memo');m.focus();m.setSelectionRange(0,0)});await q.evaluate(()=>scrollTo(0,900));await q.keyboard.type('Z');await q.waitForTimeout(300);
+    ok(await q.evaluate(()=>document.getElementById('memo').getBoundingClientRect().top>=document.querySelector('[data-screen=memo] .tools').getBoundingClientRect().bottom-12),T+'打った行が固定部分の下に隠れない');
+    await q.click('#flLink');await q.waitForTimeout(400);await q.evaluate(()=>scrollTo(0,500));await q.waitForTimeout(200);r=await see(['#exps .ex','#expNote','#flLink']);ok(r.y>100&&r.ok.every(Boolean)&&r.wide<=w,T+'FLOW でも残る '+JSON.stringify(r));
+    ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
   // Ctrl+Z / Ctrl+Y
   job(async()=>{const q=await rawPage({viewport:{width:1366,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T='Ctrl+Z：';
     const RT='Route A\n  Stage 1\n    Reaction\n      A | 10\n      B | 5\n      C | 7';
@@ -557,7 +570,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const small=await q.evaluate(()=>{const bad=new Set;for(const sh of document.styleSheets)for(const r of [...sh.cssRules].flatMap(r=>r.cssRules?.length?[...r.cssRules]:[r]))if(/(^|[\s,.>])(input|textarea|select)\b|#(expNote|shN|adN)\b/.test(r.selectorText||'')&&parseFloat(r.style.fontSize)<16)bad.add(r.selectorText);for(const e of document.querySelectorAll('input:not([type=checkbox]):not([type=file]),textarea,select'))if(parseFloat(getComputedStyle(e).fontSize)<16)bad.add('#'+e.id);return [...bad]});
     ok(!small.length,'入力欄はすべて16px以上 '+small.join(' / '));await q.close()});
   const guard=async f=>{try{await f()}catch(e){ok(false,'試験が途中で止まった：'+e.message.split('\n')[0]+' '+(e.stack.match(/smoke\.js:\d+/)||''))}};
-  await Promise.all(Array.from({length:Math.max(3,Math.min(6,require("os").cpus().length))}).map(async()=>{while(jobs.length)await guard(jobs.shift())}));
+  await Promise.all(Array.from({length:Math.max(3,Math.min(8,Math.ceil(require("os").cpus().length*1.5)))}).map(async()=>{while(jobs.length)await guard(jobs.shift())}));
   for(const f of solos)await guard(f);
   await b.close();
   console.log(fail?`${fail} 件失敗`:'全項目合格');process.exit(fail?1:0);
