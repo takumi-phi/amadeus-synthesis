@@ -187,6 +187,12 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 #expNote{flex:1;min-width:0;min-height:38px;max-height:132px;resize:none;overflow:auto;font-size:16px;line-height:1.5;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 #expNote:focus{border-color:var(--accent);outline:none}
 .xnote[hidden]{display:none}
+.dq{flex:none;display:flex;gap:6px}
+.dq button{min-height:38px;padding:0 10px;font-size:12px;letter-spacing:.06em;color:var(--muted);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.dq i{width:14px;height:14px;border:1px solid #6a6a76;border-radius:3px;display:grid;place-items:center;font:700 10px/1 sans-serif;color:#fff}
+.dq [aria-checked=true]{color:var(--fg);border-color:var(--accent);background:var(--soft)}.dq [aria-checked=true] i{background:var(--accent);border-color:var(--accent)}.dq [aria-checked=true] i::after{content:"✓"}
+.bx .dq{position:relative;z-index:2;align-self:flex-start}.bx .dq button{min-height:34px;padding:0 9px;font-size:11px}
+@media (max-width:520px){.xnote{gap:6px}.xnote .dq{gap:4px}.xnote .dq button{padding:0 6px;gap:4px;font-size:11px;letter-spacing:0}.xnote .dq i{width:12px;height:12px}}
 /* ROUTE・MEMO・FLOW：実験の切り替えと EXP NOTE を上に固定。広い画面では1段に並べる */
 @media (min-height:481px){
  html:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
@@ -200,7 +206,7 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 @media (min-height:481px) and (min-width:900px){
  body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
  body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.xnote{flex:1 1 320px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.xnote{flex:1 0 500px}
 }
 @media (min-height:481px) and (max-width:760px){body:has([data-screen=memo]:not([hidden])) #expNote{max-height:40px}}
 /* ---- HPLC ---- */
@@ -584,7 +590,7 @@ button:not(.branch):active{transform:scale(.96)}
 <main>
  <div class="exhead" id="exHead">
  <nav class="exps" id="exps" aria-label="実験の切り替え" hidden></nav>
- <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="実験全体のメモ" title=";c → ℃ などの記号も使える" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
+ <div class="xnote" id="xNote" hidden><label for="expNote">EXP NOTE</label><textarea id="expNote" rows="1" placeholder="実験全体のメモ" title=";c → ℃ などの記号も使える" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><div class="dq" id="xDq" role="group" aria-label="取得済みのデータ"></div></div>
  </div>
  <section class="screen" data-screen="menu">
   <h1>SYNTHESIS</h1>
@@ -992,7 +998,13 @@ const nextOf=(e,p)=>p.steps[nextIx(e,p)];
 const leftSec=(e,p,r)=>p.steps.reduce((a,s,i)=>a+(i===e.cur?Math.max(0,r):e.doneIx.includes(i)?0:s.sec),0);
 /* 実験全体のメモ */
 function fitNote(){const t=$('expNote');if($('xNote').hidden)return;t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px';setSide()}
-function renderNote(){$('expNote').value=E.note||'';fitNote()}
+function renderNote(){$('expNote').value=E.note||'';$('xDq').innerHTML=dqHtml(E);fitNote()}
+/* データを取ったかどうか。e.dat = {hplc,ms,nmr}（true＝取得済み） */
+const DQ=[['hplc','HPLC'],['ms','MS'],['nmr','NMR']];
+function dqHtml(e){return DQ.map(([k,l])=>`<button role="checkbox" data-dq="${k}" aria-checked="${!!e.dat?.[k]}" title="${l} のデータ：${e.dat?.[k]?'取得済み':'未取得'}"><i aria-hidden="true"></i>${l}</button>`).join('')}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dq]');if(!b)return;const k=b.dataset.dq,c=b.closest('.bx'),e=c?S.exps.find(x=>x.id===c.dataset.ex):E;if(!e)return;
+  const on=!e.dat?.[k];(e.dat??={})[k]=on;save();if(c)renderBoard();else $('xDq').innerHTML=dqHtml(E);
+  (c?$('board').querySelector(`.bx[data-ex="${e.id}"] [data-dq=${k}]`):$('xDq').querySelector(`[data-dq=${k}]`))?.focus({preventScroll:true})});
 /* RUN：右の列が画面に収まる高さを、列の始まる位置から決める */
 function setSide(){const r=document.querySelector('.runlay');if(!r.offsetParent)return;document.documentElement.style.setProperty('--sidetop',Math.round(r.getBoundingClientRect().top+scrollY)+'px')}
 function showCur(){const u=$('steps'),b=u.querySelector('button.cur');if(!b||u.scrollHeight<=u.clientHeight+1)return;
@@ -1015,7 +1027,7 @@ function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expR
   const eta=left>0&&x.cls!=='fin'?(e.endAt?'終了予定 '+hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
   const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · '+eta:''):'ROUTE で工程を組むと進捗が出ます';
   return{p,x,st,n,badge,time,off,meta}}
-const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E,hpLatest(e)].join('|');
+const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E,hpLatest(e),JSON.stringify(e.dat)].join('|');
 function renderBoard(){const box=$('board');if(!box)return;
   const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
   $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
@@ -1027,7 +1039,7 @@ function renderBoard(){const box=$('board');if(!box)return;
      <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
     <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
-    <div class="bx-meta">${d.meta}</div>${hpLatest(e)}
+    <div class="bx-meta">${d.meta}</div>${hpLatest(e)}<div class="dq" role="group" aria-label="取得済みのデータ">${dqHtml(e)}</div>
     <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button></div>`
     :`<p class="bx-empty">ルートはまだありません。<b>ROUTE を組む →</b></p>`}
     </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`}
@@ -1277,6 +1289,8 @@ function hpSum(){const m=hpGet(),r=hpCalc(m),v=hpVal(r);for(const x of $('hpT').
     x.querySelector('.pc').textContent=p.ex?'除外':r.tot>0&&!isNaN(a)?hpPc(a/r.tot*100):'—';for(const k of['rt','area'])x.querySelector(`[data-f=${k}]`).classList.toggle('bad',!!String(p[k]).trim()&&isNaN(hpNum(p[k])))}
   $('hpSum').innerHTML=`<span class="hp-p">${hpPc(v)} <small>${hpUnit(m,r)}</small></span>${r.er?`<div class="muted small">er ${r.er.map(x=>x.toFixed(2)).join(' : ')}</div>`:''}${r.msg?`<div class="small warn">${esc(r.msg)}</div>`:r.main?`<div class="muted small">tR ${esc(r.main.rt)} min の面積 ÷ ${r.use.length} ピークの合計${r.rows.length>r.use.length?`（除外 ${r.rows.length-r.use.length}）`:''}</div>`:''}`}
 function hpClose(){if(!hpId)return;const m=hpGet();hpId=null;$('hpSheet').hidden=true;
+  /* 値の入った測定を新しく記録したら、対応するチェックも付ける */
+  if(hpFresh&&m&&hpVal(hpCalc(m))!==null){const k={HPLC:'hplc',Chiral:'hplc','LC-MS':'ms'}[m.kind];if(k&&!E.dat?.[k]){(E.dat??={})[k]=true;$('xDq').innerHTML=dqHtml(E)}}
   if(hpFresh&&m&&!m.name&&!m.pk.length&&!String(m.pur||'').trim()&&!m.note){hp().splice(hp().indexOf(m),1);hpHist.pop()}else if(hpHist[hpHist.length-1]===hpStr())hpHist.pop();
   save();renderHp();const c=m&&[...$('hpList').querySelectorAll('.hp-c')].find(x=>x.dataset.hid===m.id);if(c){c.focus({preventScroll:true});c.scrollIntoView({block:'nearest'});if(hpFresh)pulse(c,'glowing',1400)}}
 function hpRead(){const t=$('hpPaste').value;if(!t.trim()){toast('表を貼り付けてください');return}const{out,how,more}=hpParse(t),m=hpGet();if(!out.length){toast('ピークを読み取れませんでした。保持時間と面積の列を含めてコピーしてください');return}
