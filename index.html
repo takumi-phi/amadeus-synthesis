@@ -257,6 +257,8 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .sr>button{flex:1;min-width:0}
 .sr.is-now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .sr.is-fin{opacity:.6}
+.sf{flex:none;width:36px;color:#6a6a76;font-size:16px;display:grid;place-items:center;cursor:pointer}.sf:hover,.sf:focus-visible{color:var(--fg);background:#15151a}.sf.on{color:var(--hi)}
+#faSheet select{width:100%}#faSheet .ft button{white-space:nowrap;padding-inline:10px}#addSheet .ft button{white-space:nowrap}
 .ck{flex:none;width:44px;display:grid;place-items:center;cursor:pointer}
 .ck::before{content:"";width:18px;height:18px;border:1px solid #6a6a76;border-radius:4px;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;box-sizing:border-box}
 .ck:hover::before{border-color:var(--hi)}
@@ -268,7 +270,7 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .sr.dropB::before,.sr.dropA::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--hi);border-radius:2px;box-shadow:0 0 10px var(--hi);z-index:1;pointer-events:none}
 .sr.dropB::before{top:-7px}.sr.dropA::after{bottom:-7px}
 .sghost{position:fixed;z-index:40;pointer-events:none;transform:rotate(-1.5deg)}
-.sghost .ck{display:none}
+.sghost .ck,.sghost .sf{display:none}
 .sghost .sr{margin:0;opacity:1;border-color:var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.7)}
 body.sorting{cursor:grabbing}
 .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -786,6 +788,7 @@ button:not(.branch):active{transform:scale(.96)}
     <div class="mv">
      <button data-sh="up" aria-label="上へ">↑</button><button data-sh="down" aria-label="下へ">↓</button>
      <button data-sh="dup" aria-label="複製">⧉ COPY</button><button data-sh="del" class="danger" aria-label="削除">× DELETE</button>
+     <button data-sh="flow" style="grid-column:1/-1">⑂ FLOW に追加</button>
     </div>
     <div class="ft"><button data-sh="prev" aria-label="前の Phase へ">← PHASE</button><button data-sh="next" aria-label="次の Phase へ">PHASE →</button><button data-sh="ok" class="primary">DONE</button></div>
    </div>
@@ -803,7 +806,7 @@ button:not(.branch):active{transform:scale(.96)}
   <label class="f">WHERE</label>
   <div class="seg" role="group" aria-label="追加する場所" id="adWhere"><button data-w="next" aria-pressed="true">今の工程の次</button><button data-w="end" aria-pressed="false">ルートの最後</button></div>
   <p class="muted small" id="adInfo"></p>
-  <div class="ft"><button data-ad="cancel">CANCEL</button><button data-ad="ok" class="primary">ADD</button></div>
+  <div class="ft"><button data-ad="cancel">CANCEL</button><button data-ad="flow" title="工程を追加し、続けて FLOW のどこにつなぐかを選ぶ">+ ⑂ FLOW にも</button><button data-ad="ok" class="primary">ADD</button></div>
  </div>
 </div>
 <div class="sheet" id="exSheet" hidden role="dialog" aria-modal="true" aria-labelledby="exName">
@@ -830,6 +833,18 @@ button:not(.branch):active{transform:scale(.96)}
   <div id="flJw"><label class="f" for="flJ">矢印の行き先</label><select id="flJ"></select></div>
   <div class="mv" style="grid-template-columns:1fr 1fr 2fr"><button data-fl="up" aria-label="分岐の順を前へ">↑</button><button data-fl="down" aria-label="分岐の順を後へ">↓</button><button data-fl="del" class="danger">× DELETE</button></div>
   <div class="ft"><button data-fl="run" id="flRun">▶ RUN に入れる</button><button data-fl="go" id="flGo" aria-pressed="false">✓ 進んだ</button><button data-fl="ok" class="primary">DONE</button></div>
+ </div>
+</div>
+<div class="sheet" id="faSheet" hidden role="dialog" aria-modal="true" aria-labelledby="faLoc">
+ <div class="pn">
+  <div class="loc" id="faLoc"></div>
+  <p class="muted small" id="faHas" hidden></p>
+  <label class="f" for="faP">どの操作の次に</label><select id="faP"></select>
+  <div id="faCw"><label class="f" for="faC">矢印の条件</label>
+  <input id="faC" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例：溶けたら（空欄なら、ただの矢印）">
+  <div class="chips" id="faChips"></div></div>
+  <p class="muted small" id="faInfo" role="status"></p>
+  <div class="ft"><button data-fa="cancel">CANCEL</button><button data-fa="open">追加して開く</button><button data-fa="ok" class="primary">追加</button></div>
  </div>
 </div>
 <div class="sheet" id="hpSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hpLoc">
@@ -987,7 +1002,7 @@ function switchExp(id,quiet){const e=S.exps.find(x=>x.id===id);if(!e)return;cons
   const scr=document.querySelector('.screen:not([hidden])')?.dataset.screen;
   if(scr==='run'){renderRun();showCur();if(ch&&!quiet){pulse($('dial'),'flare');stagger($('crumb'),':scope>*')}}
   if(scr==='route'){animNext=ch;setMode(mode)}
-  flHist=[];if(scr==='flow')renderFlow();hpHist=[];if(scr==='hplc')renderHp();
+  flHist=[];flKeep=false;if(scr==='flow')renderFlow();hpHist=[];if(scr==='hplc')renderHp();
   if(scr==='memo'){$('memo').value=E.memo;memoStat();$('issues').innerHTML='';issues=[];$('fixAll').hidden=true}
   tick()}
 /* ---------- BOARD ---------- */
@@ -1065,7 +1080,7 @@ function openAdd(){const seen=new Set(COMMON.map(c=>c[0]));$('stepList').innerHT
   $('adLoc').innerHTML=`ADD STEP · <b>${esc(E.name)}</b>`;$('adT').value='';$('adD').value='';$('adN').value='';fitTA($('adN'));drawAdChips(0);setAdWhere(R.steps.length?'next':'end');
   $('adWhere').hidden=!R.steps.length;$('addSheet').hidden=false;$('adT').focus()}
 function closeAdd(){$('addSheet').hidden=true;$('runAdd').focus({preventScroll:true})}
-function commitAdd(){const t=clean($('adT').value);if(!t){$('adT').focus();toast('工程名を入れてください');return}
+function commitAdd(toFlow){const t=clean($('adT').value);if(!t){$('adT').focus();toast('工程名を入れてください');return}
   const d=parseDur($('adD').value||'');if(isNaN(d)){$('adD').focus();toast('時間を読めません（30 / 1h30m / 90s）');return}
   const same=E.draft===E.route,r=insertStep(E.route,t,d||0,adWhere,E.cur,$('adN').value);
   runSnap(`「${t}」の追加`);E.route=r.text;if(same)E.draft=r.text;E.doneIx=E.doneIx.map(i=>i>=r.idx?i+1:i);
@@ -1073,18 +1088,19 @@ function commitAdd(){const t=clean($('adT').value);if(!t){$('adT').focus();toast
   R=P(E);if(!R.steps[E.cur]){E.cur=0}if(R.steps.length===1){E.remain=R.steps[0].sec;E.endAt=null;E.fired=false}
   save();$('addSheet').hidden=true;renderRun();
   const b=$('steps').querySelector(`button[data-i="${r.idx}"]`);if(b){pulse(b,'glowing',1400);b.scrollIntoView({block:'nearest'})}
-  toast(`+ ${t}${d?' ('+fmtD(d)+')':''} を追加`+(same?'':' · ROUTE の未適用の編集はそのまま'))}
+  toast(`+ ${t}${d?' ('+fmtD(d)+')':''} を追加`+(same?'':' · ROUTE の未適用の編集はそのまま'));
+  if(toFlow===true)openFa(t,d||0,R.steps[r.idx-1]?.title,()=>$('steps').querySelector(`[data-sf="${r.idx}"]`))}
 $('runAdd').onclick=openAdd;
 $('adT').addEventListener('input',()=>{const c=COMMON.find(x=>x[0]===$('adT').value);if(c){$('adD').value=durText(c[1]);drawAdChips(c[1])}});
 $('adD').addEventListener('input',()=>{const d=parseDur($('adD').value||'');drawAdChips(isNaN(d)?-1:d)});
 $('adChips').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;$('adD').value=durText(+b.dataset.q);drawAdChips(+b.dataset.q)};
 $('adN').addEventListener('input',()=>fitTA($('adN')));
 $('adWhere').onclick=e=>{const b=e.target.closest('[data-w]');if(b)setAdWhere(b.dataset.w)};
-$('addSheet').addEventListener('click',e=>{if(e.target===$('addSheet')){closeAdd();return}const b=e.target.closest('[data-ad]');if(!b)return;b.dataset.ad==='ok'?commitAdd():closeAdd()});
+$('addSheet').addEventListener('click',e=>{if(e.target===$('addSheet')){closeAdd();return}const b=e.target.closest('[data-ad]');if(!b)return;b.dataset.ad==='ok'?commitAdd():b.dataset.ad==='flow'?commitAdd(true):closeAdd()});
 $('addSheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeAdd()}else if(e.key==='Enter'&&e.target.matches('input')&&!e.isComposing){e.preventDefault();if(e.target.id==='adT'&&$('adT').value&&!$('adD').value&&!COMMON.some(x=>x[0]===$('adT').value)){$('adD').focus();return}commitAdd()}});
 /* ---------- FLOW：条件分岐の見通し ----------
    E.flow = 起点の配列。操作 {id,t,d,k:[次…]}、矢印の条件は行き先側の c、{id,to} は既にある操作への「戻る・合流」。r は RUN に入れた印、g は実際に進んだ印（true／手動で外したら false） */
-let flHist=[],flRedo=[],flN=null,flFresh=false,flArm=false,flTB=null;
+let flHist=[],flRedo=[],flKeep=false,flN=null,flFresh=false,flArm=false,flTB=null;
 const FLC=[['溶けたら','溶けなかったら'],['反応が完結したら','原料が残ったら'],['析出したら','析出しなかったら'],['分離できたら','分離できなかったら']];
 const flow=()=>Array.isArray(E.flow)?E.flow:(E.flow=[]);
 const fNew=(c='')=>({id:newId(),t:'',d:0,c,k:[]});
@@ -1148,6 +1164,25 @@ function closeFlow(){if(flN===null)return;const x=fGet(flN),id=flN;flN=null;$('f
   flSave();flShow(id)}
 function flShow(id,cls){const f=$('fc').querySelector(`[data-fn="${id}"]`);if(!f)return;f.scrollIntoView({block:'nearest',inline:'nearest'});f.focus({preventScroll:true});if(cls)pulse(f,cls,1400)}
 function flAdd(id){flSnap();const x=id&&fGet(id),n=fNew(),l=x?x.n.k:flow();l.push(n);flSave();openFlow(n.id,l.length>1?'c':'t',true)}
+/* 工程を FLOW へ：RUN・ROUTE から呼ぶ。つなぐ先は、前の工程が FLOW にあればその次、なければ最後に足した操作の次を初めから選んでおく */
+let fa=null;
+function faFrom(p,back){const n=getN(p),{list,i}=parentOf(p),q=list[i-1];openFa(clean(n.t),n.d,q&&!q.g?clean(q.t):undefined,back)}
+function openFa(t,d,prev,back){const all=fAll().filter(x=>!x.n.to),pre=prev?all.filter(x=>clean(x.n.t)===prev).pop():null,at=pre||all[all.length-1],has=all.filter(x=>clean(x.n.t)===t);fa={t,d:d||0,back};
+  $('faLoc').innerHTML=`FLOW に追加 · <b>${esc(t)}</b>`;$('faHas').hidden=!has.length;$('faHas').textContent=has.length?`この工程は、FLOW の ${has.map(x=>x.no).join('・')} 番にもうある。追加すると、もう1つ増える。`:'';
+  $('faP').innerHTML=all.map(x=>`<option value="${esc(x.n.id)}"${x===at?' selected':''}>${x.no}. ${esc(x.n.t||'（操作なし）')}</option>`).join('')+'<option value="">新しい起点として置く</option>';
+  $('faC').value='';faDraw();$('faSheet').hidden=false;$('faP').focus()}
+function faDraw(){const p=fGet($('faP').value)?.n,sib=(p?.k||[]).map(n=>n.c),pair=FLC.flatMap(([a,b])=>sib.includes(a)?[b]:sib.includes(b)?[a]:[]);$('faCw').hidden=!p;
+  $('faInfo').textContent=!p?'ほかとつながらない、新しい始まりになる。':sib.length?`「${p.t||'操作'}」から分かれる ${sib.length+1} 本目の枝になる。`:`「${p.t||'操作'}」の次につながる。`;
+  $('faChips').innerHTML=[...new Set([...pair,...FLC.flat()])].filter(c=>!sib.includes(c)).slice(0,6).map(c=>`<button data-fc="${c}" aria-pressed="${$('faC').value===c}">${c}</button>`).join('')}
+function closeFa(){const b=fa?.back;fa=null;$('faSheet').hidden=true;b?.()?.focus({preventScroll:true})}
+function commitFa(open){const{t,d}=fa,p=fGet($('faP').value)?.n,n={...fNew(p?$('faC').value.trim():''),t,d};if(!flKeep)flHist=[];flSnap();flKeep=true;
+  if(R.steps.some(s=>s.title===t))n.r=true; /* RUN にある工程なら、完了したときに緑になるようつないでおく */
+  (p?p.k:flow()).push(n);flSync();save();if(!$('steps').closest('.screen').hidden)renderRun();closeFa();
+  if(open){location.hash='flow';setTimeout(()=>flShow(n.id,'glowing'),350)}else toast(`「${t}」を FLOW に追加`+(p?`（「${p.t||'操作'}」の次）`:'（新しい起点）'))}
+$('faP').addEventListener('change',faDraw);$('faC').addEventListener('input',faDraw);
+$('faSheet').addEventListener('click',e=>{if(e.target===$('faSheet')){closeFa();return}const c=e.target.closest('[data-fc]');if(c){$('faC').value=$('faC').value===c.dataset.fc?'':c.dataset.fc;faDraw();return}
+  const a=e.target.closest('[data-fa]')?.dataset.fa;if(a==='cancel')closeFa();else if(a)commitFa(a==='open')});
+$('faSheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeFa()}else if(e.key==='Enter'&&e.target.id==='faC'&&!e.isComposing){e.preventDefault();commitFa()}});
 /* 決まった枝を RUN へ：この操作から、次の分かれ道の手前までを今の工程の次に入れる */
 function flRun(){const chain=[];let n=fGet(flN).n;while(n&&!n.to){if(n.t.trim())chain.push(n);n=n.k.length===1?n.k[0]:null}
   if(!chain.length){toast('操作を入れてください');$('flT').focus();return}
@@ -1379,10 +1414,11 @@ function renderRun(){
   const left=leftSec(E,R,E.doneIx.includes(E.cur)&&!E.endAt?0:remain());
   $('progText').textContent=n?`Step ${E.cur+1} / ${n} · 完了 ${E.doneIx.length} · 残り目安 ${fmtD(Math.round(left/60)*60)||'—'}`:'';
   let last='';
+  const inF=new Set(fAll().filter(x=>x.n.r&&!x.n.to).map(x=>clean(x.n.t)));
   $('steps').innerHTML=R.steps.map((s,i)=>{const g=s.path.map(short).join(' → ');let h='';
     if(g!==last){const a=g.split(' → '),z=a.pop();h=`<li class="stage">${a.length?esc(a.join(' → '))+' → ':''}<b>${esc(z||'ROUTE')}</b></li>`;last=g}
     const now=i===E.cur,done=E.doneIx.includes(i);
-    return h+`<li class="sr${now?' is-now':done?' is-fin':''}"><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span><button data-i="${i}" class="${now?'cur':done?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}</span><span class="d${s.sec?'':' man'}">${fmtD(s.sec)}</span>${now?'<span class="nowb">NOW</span>':''}${s.note?`<span class="nt sw" title="${esc(s.note)}">⚠ ${esc(first(s.note))}</span>`:''}</button><span class="ck" role="checkbox" tabindex="0" data-c="${i}" aria-checked="${done}" aria-label="${esc(s.title)} を完了にする" title="完了／未完了"></span></li>`}).join('');
+    return h+`<li class="sr${now?' is-now':done?' is-fin':''}"><span class="sh" role="button" tabindex="0" data-h="${i}" title="ドラッグ、または ↑↓ キーで入れ替え" aria-label="${esc(s.title)} を移動（ドラッグ、または上下キー）">⋮⋮</span><button data-i="${i}" class="${now?'cur':done?'done':''}"><span class="n">${i+1}</span><span>${esc(s.title)}</span><span class="d${s.sec?'':' man'}">${fmtD(s.sec)}</span>${now?'<span class="nowb">NOW</span>':''}${s.note?`<span class="nt sw" title="${esc(s.note)}">⚠ ${esc(first(s.note))}</span>`:''}</button><span role="button" tabindex="0" class="sf${inF.has(s.title)?' on':''}" data-sf="${i}" title="FLOW に追加${inF.has(s.title)?'（すでにある）':''}" aria-label="${esc(s.title)} を FLOW に追加">⑂</span><span class="ck" role="checkbox" tabindex="0" data-c="${i}" aria-checked="${done}" aria-label="${esc(s.title)} を完了にする" title="完了／未完了"></span></li>`}).join('');
   $('runTo').disabled=!R.steps.some((_,i)=>i<=E.cur&&!E.doneIx.includes(i));
   $('go').textContent=E.endAt?'PAUSE':'START';
   $('go').disabled=!st||!st.sec&&!E.endAt&&remain()<=0;
@@ -1453,7 +1489,7 @@ function dockMsg(p){p=p||parse(E.draft);const tot=p.steps.reduce((a,s)=>a+s.sec,
 function renderVE(){
   let no=0;const live=E.draft===E.route;
   const lvl=d=>['ROUTE','STAGE','PHASE'][d]||'GROUP';
-  const ops=(p,g)=>`<span class="ops"><button data-op="note" data-p="${p}" aria-label="注意・メモを書く" title="注意・メモ">!</button><button data-op="up" data-p="${p}" aria-label="上へ">↑</button><button data-op="down" data-p="${p}" aria-label="下へ">↓</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
+  const ops=(p,g)=>`<span class="ops">${g?`<button data-op="flow" data-p="${p}" aria-label="FLOW に追加" title="FLOW に追加">⑂</button>`:''}<button data-op="note" data-p="${p}" aria-label="注意・メモを書く" title="注意・メモ">!</button><button data-op="up" data-p="${p}" aria-label="上へ">↑</button><button data-op="down" data-p="${p}" aria-label="下へ">↓</button><button data-op="dup" data-p="${p}" aria-label="複製">⧉</button><button data-op="del" data-p="${p}" class="del" aria-label="削除">×</button></span>`;
   const adds=(p,d)=>{const b=[`<button class="main" data-add="step" data-p="${p}">+ STEP</button>`];
     if(d===0)b.push(`<button data-add="stage" data-p="${p}">+ STAGE</button>`);
     else if(d===1)PHASES.forEach(x=>b.push(`<button data-add="phase" data-name="${x}" data-p="${p}">+ ${x}</button>`));
@@ -1461,7 +1497,7 @@ function renderVE(){
     return`<div class="adds">${b.join('')}</div>`};
   const node=(n,p,d)=>{
     if(n.g)return`<div class="g${shut.has(p)?' shut':''}" data-p="${p}"><div class="gh"><button class="tg" data-op="tog" data-p="${p}" aria-label="開閉">▾</button><span class="lv">${lvl(d)}</span><input class="ti" data-p="${p}" value="${esc(n.t)}" aria-label="${lvl(d)} の名前" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="tot">${fmtD(Math.round(sumD(n)/60)*60)||''}</span>${ops(p)}</div>${gNote(n,p,'vn')}<div class="gk">${n.k.map((c,i)=>node(c,p+'.'+i,d+1)).join('')}${adds(p,d)}</div></div>`;
-    const i=no++;return`<div class="st${live&&i===E.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===E.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p)}${gNote(n,p,'vn')}</div>`};
+    const i=no++;return`<div class="st${live&&i===E.cur?' now':''}" data-p="${p}"><span class="n">${live&&i===E.cur?'▸':''}${i+1}</span><input class="ti" data-p="${p}" list="stepList" value="${esc(n.t)}" aria-label="工程名" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="du" data-p="${p}" value="${durText(n.d)}" placeholder="manual" aria-label="時間（分、1h30m、90s）" autocapitalize="off" autocorrect="off" spellcheck="false">${ops(p,1)}${gNote(n,p,'vn')}</div>`};
   const anim=animNext;animNext=false;
   $('ve').innerHTML=M.map((n,i)=>node(n,String(i),0)).join('')+`<div class="adds" style="padding-left:0"><button class="main" data-add="route">+ ROUTE</button></div>`;
   $('ve').querySelectorAll('textarea.vn').forEach(fitTA);
@@ -1480,6 +1516,7 @@ function move(p,dir){const{list,i,ppath}=parentOf(p),n=list[i],j=i+dir;
 $('ve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;
   if(b.dataset.op==='tog'){shut.has(p)?shut.delete(p):shut.add(p);b.closest('.g').classList.toggle('shut');return}
   if(b.dataset.op==='note'){noteOpen.add(p);renderVE();const t=document.querySelector(`#ve textarea.vn[data-p="${p}"]`);t?.focus();return}
+  if(b.dataset.op==='flow'){if(!clean(getN(p).t||''))toast('工程名を入れてください');else faFrom(p,()=>document.querySelector(`#ve [data-op=flow][data-p="${p}"]`));return}
   snap();let focus=null,sel='.ti';
   if(b.dataset.op==='up'||b.dataset.op==='down'){focus=move(p,b.dataset.op==='up'?-1:1);if(focus===null){hist.pop();toast('これ以上は動かせません');return}shut.clear();commit();
     const el=document.querySelector(`#ve [data-p="${focus}"] .ops [data-op="${b.dataset.op}"]`);el?.focus();return}
@@ -1564,6 +1601,7 @@ $('sheet').addEventListener('click',e=>{if(e.target===$('sheet')){closeSheet();r
   const q=e.target.closest('[data-q]');if(q){const v=+q.dataset.q;getN(shP).d=v;$('shD').value=durText(v);drawChips(v);commit(false);return}
   const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
   if(a==='ok'){closeSheet();return}
+  if(a==='flow'){const p=shP,n=getN(p);if(!clean(n.t||'')){$('shT').focus();toast('工程名を入れてください');return}closeSheet();faFrom(p,()=>document.querySelector(`#cv [data-card][data-p="${p}"]`));return}
   if(a==='del'){const{list,i}=parentOf(shP),n=list[i];list.splice(i,1);shP=null;$('sheet').hidden=true;commit();toast(`「${n.t||'工程'}」を削除しました · UNDO で戻せます`);return}
   if(a==='dup'){const{list,i,ppath}=parentOf(shP);list.splice(i+1,0,structuredClone(list[i]));shP=(ppath?ppath+'.':'')+(i+1);commit();toast('複製しました（いま開いているのは複製）');openSheetKeep();return}
   if(a==='up'||a==='down'){const np=move(shP,a==='up'?-1:1);if(np===null){toast('これ以上は動かせません');return}if(hist[hist.length-1]!==E.draft)snap();shP=np;commit();openSheetKeep2(np);return}
@@ -1733,7 +1771,7 @@ function autoRep(e){const isMemo=e.target.id==='memo';if(isMemo&&e.inputType==='
     putIn(ta,rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a);break}}}
 /* ROUTE・工程追加でも記号の置き換え（各欄の input 処理より先に書き換える） */
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='memo'||!t.matches?.('textarea,input:not([type]),input[type=text]'))return;
-  if(t.closest('[data-screen=route],#sheet,#addSheet,#flSheet,#hpSheet,#xNote')&&!t.matches('#shD,#adD,#flD,#hpPaste,.hp-num'))autoRep(e)},true);
+  if(t.closest('[data-screen=route],#sheet,#addSheet,#flSheet,#faSheet,#hpSheet,#xNote')&&!t.matches('#shD,#adD,#flD,#hpPaste,.hp-num'))autoRep(e)},true);
 function grow(){const ta=$('memo');if(ta.offsetParent===null)return;const y=scrollY;ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px';scrollTo(0,y)}
 addEventListener('resize',()=>grow());
 function memoStat(){grow();const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
@@ -1754,7 +1792,7 @@ function show(name){
   if(name==='memo'){$('memo').value=E.memo;memoStat();renderPhr();stagger(document.querySelector('[data-screen=memo]'),'.tools,.phead,.phr>button,#memo,.row,h2,.kv')}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
   if(name==='hplc'){hpHist=[];renderHp();stagger($('hpList'),'.hp-c')}
-  if(name==='flow'){flHist=[];flSync();save();renderFlow();flHome();stagger($('fc'),'.fn,.fl')}
+  if(name==='flow'){if(!flKeep)flHist=[];flKeep=false;flSync();save();renderFlow();flHome();stagger($('fc'),'.fn,.fl')}
   if(name==='board'){renderBoard();stagger(document.querySelector('[data-screen=board]'),'.lead,.bx,.bx-add','.bx.s-up,.bx.s-run')}
   if(name==='menu'){tick();renderNow();if(!$('splash')?.isConnected)stagger(document.querySelector('[data-screen=menu]'),'.lead,.branch,.now','.now.run')}
   if(name==='config')stagger(document.querySelector('[data-screen=config]'),'label,h2,p,textarea,.row')
@@ -1803,7 +1841,8 @@ $('steps').addEventListener('keydown',e=>{const h=e.target.closest('.sh'),d=e.ke
   const i=+h.dataset.h,t=i+d;if(!R.steps[t])return;const same=R.steps[i].path.join('\n')===R.steps[t].path.join('\n');
   /* 段階・Phase の境目では、まず隣の Phase へ入る */
   const n=moveStep(i,t,same?d>0:d<0);if(n!==false){const x=$('steps').querySelector(`.sh[data-h="${n}"]`);x.focus({preventScroll:true});x.scrollIntoView({block:'nearest'})}});
-$('steps').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)goStep(+b.dataset.i)};
+$('steps').onclick=e=>{const f=e.target.closest('[data-sf]');if(f){const i=+f.dataset.sf,s=R.steps[i];openFa(s.title,s.sec,R.steps[i-1]?.title,()=>$('steps').querySelector(`[data-sf="${i}"]`));return}const b=e.target.closest('button[data-i]');if(b)goStep(+b.dataset.i)};
+$('steps').addEventListener('keydown',e=>{const f=e.target.closest('.sf');if(f&&(e.key==='Enter'||e.key===' ')){e.preventDefault();f.click()}});
 let tSnap=false;
 $('routeText').addEventListener('focus',()=>{tSnap=false});
 $('routeText').addEventListener('input',()=>{if(!tSnap){snap();tSnap=true}E.draft=$('routeText').value;save();renderTree()});
