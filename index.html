@@ -47,6 +47,7 @@ h2{font-size:13px;font-weight:600;letter-spacing:.25em;color:var(--muted);margin
 .tabs a{font-size:11px;letter-spacing:.18em;color:var(--muted);text-decoration:none;padding:0 10px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;transition:color .2s,border-color .2s,background .2s}
 .tabs a:hover{color:var(--fg);border-color:var(--line)}
 .tabs a[aria-current=page]{color:var(--fg);border-color:var(--accent);background:var(--soft)}
+@media (max-width:520px){.tabs{gap:2px}.tabs a{padding:0 2px}}
 @media (max-width:899px){.bar{flex-wrap:wrap;row-gap:8px}.tabs{order:9;flex:1 1 100%}.tabs a{flex:1;min-height:36px;letter-spacing:.12em}}
 .clock{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--fg);white-space:nowrap}
 .card .big{font-size:30px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.05em;line-height:1.2}
@@ -188,20 +189,42 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .xnote[hidden]{display:none}
 /* ROUTE・MEMO・FLOW：実験の切り替えと EXP NOTE を上に固定。広い画面では1段に並べる */
 @media (min-height:481px){
- html:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead{position:sticky;top:var(--barh,56px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin:-24px calc(-1*max(16px,env(safe-area-inset-left))) 16px;padding:8px max(16px,env(safe-area-inset-left))}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.exps{margin:0 0 4px}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.xnote{margin:0}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) #expNote{max-height:64px}
+ html:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + 8px)}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead{position:sticky;top:var(--barh,56px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin:-24px calc(-1*max(16px,env(safe-area-inset-left))) 16px;padding:8px max(16px,env(safe-area-inset-left))}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.exps{margin:0 0 4px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.xnote{margin:0}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) #expNote{max-height:64px}
  html:has([data-screen=memo]:not([hidden])){scroll-padding-top:calc(var(--barh,56px) + var(--exh,0px) + var(--toolh,60px) + 8px)}
  [data-screen=memo] .tools.tools{top:calc(var(--barh,56px) + var(--exh,0px))}
 }
 @media (min-height:481px) and (min-width:900px){
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
- body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow]):not([hidden])) .exhead>.xnote{flex:1 1 320px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead{display:flex;align-items:center;gap:16px}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.exps{flex:0 1 auto;max-width:58%;margin:0}
+ body:has(:is([data-screen=route],[data-screen=memo],[data-screen=flow],[data-screen=hplc]):not([hidden])) .exhead>.xnote{flex:1 1 320px}
 }
 @media (min-height:481px) and (max-width:760px){body:has([data-screen=memo]:not([hidden])) #expNote{max-height:40px}}
+/* ---- HPLC ---- */
+.hp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-top:12px}
+.hp-c{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px;border-radius:6px;line-height:1.45}
+.hp-c .hd{display:flex;gap:8px;align-items:baseline}.hp-c .hd b{flex:1;font-weight:600;overflow-wrap:anywhere}
+.hp-k{font-size:10px;letter-spacing:.2em;color:var(--hi);white-space:nowrap}
+.hp-p{font-size:34px;font-weight:200;line-height:1.15;font-variant-numeric:tabular-nums}.hp-p small{font-size:13px;font-weight:400;color:var(--muted)}
+.hp-d{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.hp-d.up{color:#5fcfae}.hp-d.dn{color:#e9b44c}
+.hp-c .s{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.hp-c svg{width:100%;height:46px;display:block}.hp-c svg line{stroke:#5a5a66;stroke-width:2;vector-effect:non-scaling-stroke}.hp-c svg line.m{stroke:var(--hi);stroke-width:3}.hp-c svg .x{stroke:var(--line);stroke-width:1}
+.bx-pur{font-size:12px;color:var(--fg);font-variant-numeric:tabular-nums}.bx-pur b{color:var(--hi);font-weight:600}
+#hpSheet .pn{width:min(760px,100%);max-height:100dvh;overflow:auto}
+.hp-kind{flex-wrap:wrap}.hp-kind button{min-width:0;flex:1;letter-spacing:.08em;padding-inline:6px}
+.hp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.hp-g .w{grid-column:1/-1}
+@media (min-width:761px){.hp-g.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hp-t{display:grid;gap:6px;margin:8px 0}
+.hp-r{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1.3fr) 58px minmax(0,1.4fr) 44px 34px;gap:4px;align-items:center;font-variant-numeric:tabular-nums}
+.hp-r input{padding:7px 8px}.hp-r input.bad{border-color:var(--hi)}.hp-r button{padding:0;min-height:38px;font-size:13px}
+.hp-r.h{font-size:11px;color:var(--muted)}.hp-r .pc{text-align:right;font-size:13px}
+.hp-r [data-hp=main][aria-checked=true]{color:var(--hi);border-color:var(--accent);background:var(--soft)}
+.hp-r [data-hp=ex][aria-pressed=true]{color:#e9b44c;border-color:#e9b44c}.hp-r.off input,.hp-r.off .pc{opacity:.45;text-decoration:line-through}
+@media (max-width:620px){.hp-r{grid-template-columns:36px minmax(0,1fr) minmax(0,1.35fr) 52px 40px 30px}.hp-r .nm{grid-column:2/-1;grid-row:2}.hp-r.h .nm{display:none}}
+.hp-sum{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:10px 0}.hp-sum .warn{color:#e9b44c}
 /* ---- FLOW（条件分岐） ---- */
 .flbox{overflow:auto;border:1px solid var(--line);border-radius:6px;background:#060608;padding:18px;-webkit-overflow-scrolling:touch}
 .fc{position:relative;margin:auto}
@@ -550,7 +573,7 @@ button:not(.branch):active{transform:scale(.96)}
 
 <header class="bar">
  <a href="#" class="brand" aria-label="メインメニューへ">AMADEUS <i>·</i> SYN</a>
- <nav class="tabs" id="tabs" aria-label="画面の切り替え"><a href="#board" data-tab="board" title="BOARD（Alt+1）">BOARD</a><a href="#run" data-tab="run" title="RUN（Alt+2）">RUN</a><a href="#route" data-tab="route" title="ROUTE（Alt+3）">ROUTE</a><a href="#memo" data-tab="memo" title="MEMO（Alt+4）">MEMO</a><a href="#flow" data-tab="flow" title="FLOW（Alt+5）">FLOW</a></nav>
+ <nav class="tabs" id="tabs" aria-label="画面の切り替え"><a href="#board" data-tab="board" title="BOARD（Alt+1）">BOARD</a><a href="#run" data-tab="run" title="RUN（Alt+2）">RUN</a><a href="#route" data-tab="route" title="ROUTE（Alt+3）">ROUTE</a><a href="#memo" data-tab="memo" title="MEMO（Alt+4）">MEMO</a><a href="#flow" data-tab="flow" title="FLOW（Alt+5）">FLOW</a><a href="#hplc" data-tab="hplc" title="HPLC（Alt+6）">HPLC</a></nav>
  <span class="status" id="status" role="status" aria-live="polite"></span>
  <span class="clock" id="clock" aria-label="現在時刻">--:--:--</span>
  <a href="#config" class="gear" aria-label="設定">CONFIG</a>
@@ -569,6 +592,7 @@ button:not(.branch):active{transform:scale(.96)}
    <button class="branch" data-to="route"><b>ROUTE</b><span>合成ルートと工程を組む</span></button>
    <button class="branch" data-to="memo"><b>MEMO</b><span>英文メモ・綴り確認・ELNへ転記</span></button>
    <button class="branch" data-to="flow"><b>FLOW</b><span>条件分岐でこの先を考える</span></button>
+   <button class="branch" data-to="hplc"><b>HPLC</b><span>ピーク表・純度・推移の記録</span></button>
    <button class="branch" data-to="board"><b>BOARD</b><span>実験を並べて進捗を一覧</span></button>
   </nav>
   <div class="nows" id="nows" aria-label="実験の状況"></div>
@@ -677,6 +701,16 @@ button:not(.branch):active{transform:scale(.96)}
    <button id="flUndo" title="Ctrl+Z" disabled>↶ UNDO</button><button id="flRedo" title="Ctrl+Y" disabled>↷ REDO</button>
    <span class="msg" id="flMsg" role="status"></span>
    <button id="flRoot">+ 起点</button>
+  </div>
+ </section>
+ <section class="screen" data-screen="hplc" hidden>
+  <h1>HPLC</h1>
+  <p class="muted small">測定ごとにピークと純度を残す。装置の表を貼り付ければ、保持時間と面積を読み取る。純度は <b>目的物の面積 ÷ 全ピークの面積</b>（面積百分率）。同じ条件の測定が続けば、前回との差も出る。</p>
+  <div class="hp-list" id="hpList"></div>
+  <div class="dock">
+   <button id="hpUndo" title="Ctrl+Z" disabled>↶ UNDO</button><button id="hpRedo" title="Ctrl+Y" disabled>↷ REDO</button>
+   <span class="msg" id="hpMsg" role="status"></span>
+   <button id="hpAdd" class="primary">+ 測定</button>
   </div>
  </section>
  <section class="screen" data-screen="memo" hidden>
@@ -796,6 +830,31 @@ button:not(.branch):active{transform:scale(.96)}
   <div id="flJw"><label class="f" for="flJ">矢印の行き先</label><select id="flJ"></select></div>
   <div class="mv" style="grid-template-columns:1fr 1fr 2fr"><button data-fl="up" aria-label="分岐の順を前へ">↑</button><button data-fl="down" aria-label="分岐の順を後へ">↓</button><button data-fl="del" class="danger">× DELETE</button></div>
   <div class="ft"><button data-fl="run" id="flRun">▶ RUN に入れる</button><button data-fl="go" id="flGo" aria-pressed="false">✓ 進んだ</button><button data-fl="ok" class="primary">DONE</button></div>
+ </div>
+</div>
+<div class="sheet" id="hpSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hpLoc">
+ <div class="pn">
+  <div class="loc" id="hpLoc"></div>
+  <div class="seg hp-kind" id="hpKind" role="group" aria-label="測定の種類"></div>
+  <div class="hp-g"><div><label class="f" for="hpN">SAMPLE</label><input id="hpN" list="hpNames" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. Crude"></div>
+  <div><label class="f" for="hpAt">DATE</label><input id="hpAt" type="datetime-local"></div></div>
+  <datalist id="hpNames"><option value="Crude"><option value="After column"><option value="Recryst. 1st"><option value="Recryst. 2nd"><option value="Mother liquor"><option value="Final product"><option value="SM"></datalist>
+  <label class="f" for="hpPaste">ピーク表の貼り付け</label>
+  <textarea id="hpPaste" rows="2" placeholder="装置の結果の表をコピーしてここに貼る（保持時間と面積の列を読み取る）" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:6px"><button data-hp="read">読み取る</button><button data-hp="add">+ ピークを手入力</button></div>
+  <div class="hp-t" id="hpT"></div>
+  <div id="hpPw"><label class="f" for="hpP">純度だけ記録（ピークを入れない場合）</label><input id="hpP" class="hp-num" inputmode="decimal" autocomplete="off" placeholder="98.5"></div>
+  <div class="hp-sum" id="hpSum" role="status"></div>
+  <div class="hp-g c3"><div class="w"><label class="f" for="hpCol">COLUMN</label><input id="hpCol" data-c="col" list="hpCols" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. C18, 4.6 × 150 mm, 5 μm"></div>
+  <div class="w"><label class="f" for="hpMob">MOBILE PHASE</label><input id="hpMob" data-c="mob" list="hpMobs" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. MeCN/H2O 60:40"></div>
+  <div><label class="f" for="hpNm">検出 (nm)</label><input id="hpNm" data-c="nm" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="254"></div>
+  <div><label class="f" for="hpFl">FLOW (mL/min)</label><input id="hpFl" data-c="fl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="1.0"></div>
+  <div><label class="f" for="hpTp">TEMP (℃)</label><input id="hpTp" data-c="tp" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="40"></div></div>
+  <datalist id="hpCols"></datalist><datalist id="hpMobs"></datalist>
+  <label class="f" for="hpNote">NOTE</label>
+  <textarea id="hpNote" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="メモ（任意）"></textarea>
+  <div class="mv"><button data-hp="copy">COPY</button><button data-hp="memo">→ MEMO</button><button data-hp="dup">⧉ 同条件</button><button data-hp="del" class="danger">× DELETE</button></div>
+  <div class="ft"><button data-hp="ok" class="primary">DONE</button></div>
  </div>
 </div>
 <div class="toast off" id="toast" role="status"></div>
@@ -928,7 +987,7 @@ function switchExp(id,quiet){const e=S.exps.find(x=>x.id===id);if(!e)return;cons
   const scr=document.querySelector('.screen:not([hidden])')?.dataset.screen;
   if(scr==='run'){renderRun();showCur();if(ch&&!quiet){pulse($('dial'),'flare');stagger($('crumb'),':scope>*')}}
   if(scr==='route'){animNext=ch;setMode(mode)}
-  flHist=[];if(scr==='flow')renderFlow();
+  flHist=[];if(scr==='flow')renderFlow();hpHist=[];if(scr==='hplc')renderHp();
   if(scr==='memo'){$('memo').value=E.memo;memoStat();$('issues').innerHTML='';issues=[];$('fixAll').hidden=true}
   tick()}
 /* ---------- BOARD ---------- */
@@ -941,7 +1000,7 @@ function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expR
   const eta=left>0&&x.cls!=='fin'?(e.endAt?'終了予定 '+hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
   const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · '+eta:''):'ROUTE で工程を組むと進捗が出ます';
   return{p,x,st,n,badge,time,off,meta}}
-const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E].join('|');
+const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E,hpLatest(e)].join('|');
 function renderBoard(){const box=$('board');if(!box)return;
   const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
   $('bdSum').textContent=`${S.exps.length} EXPERIMENTS · RUNNING ${cnt('run')}`+(cnt('up')?` · TIME UP ${cnt('up')}`:'')+(cnt('fin')?` · DONE ${cnt('fin')}`:'');
@@ -953,7 +1012,7 @@ function renderBoard(){const box=$('board');if(!box)return;
      <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
     <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
-    <div class="bx-meta">${d.meta}</div>
+    <div class="bx-meta">${d.meta}</div>${hpLatest(e)}
     <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button></div>`
     :`<p class="bx-empty">ルートはまだありません。<b>ROUTE を組む →</b></p>`}
     </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`}
@@ -1122,6 +1181,100 @@ $('flSheet').addEventListener('click',e=>{if(e.target===$('flSheet')){closeFlow(
   if(a==='del'){const k=n.k||[];if(k.length>1&&!flArm){flArm=true;b.textContent='この先の枝ごと削除? もう一度';return}
     flFresh=false;const one=k.length===1&&!(k[0].to===n.id);if(one&&n.c)k[0].c=[n.c,k[0].c].filter(Boolean).join('・');
     x.l.splice(i,1,...(one?k:[]));flPrune();flN=null;$('flSheet').hidden=true;flSave();toast(`「${n.to?'矢印':n.t||'操作'}」を削除しました · UNDO で戻せます`)}});
+/* ---------- HPLC：測定とピーク、純度 ----------
+   E.hplc = [{id,kind,name,at,c:{col,mob,nm,fl,tp},pk:[{rt,area,n,main,ex}],pur,note}]。数値は入力のまま文字で持ち、計算のときに読む */
+let hpHist=[],hpRedo=[],hpId=null,hpFresh=false;
+const HPK=['HPLC','LC-MS','GC','Chiral'],hp=(e=E)=>Array.isArray(e.hplc)?e.hplc:(e.hplc=[]);
+const hpGet=()=>hp().find(m=>m.id===hpId);
+const hpNum=s=>{s=String(s??'').normalize('NFKC').replace(/[\s%]/g,'');if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');return/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)?+s:NaN};
+function hpPc(v){return v===null?'—':v<100&&v.toFixed(2)==='100.00'?'>99.99':v.toFixed(2)}
+/* 読めない値が1つでもあれば純度は出さない（間違った数字を残さないため） */
+function hpCalc(m){const rows=(m.pk||[]).filter(p=>String(p.rt).trim()||String(p.area).trim()),use=rows.filter(p=>!p.ex),bad=use.some(p=>isNaN(hpNum(p.area)));
+  const r={rows,use,tot:0,pur:null,ee:null,main:null,msg:''};
+  if(!rows.length){const v=hpNum(m.pur);if(String(m.pur??'').trim()){if(v>=0&&v<=100)r[m.kind==='Chiral'?'ee':'pur']=v;else r.msg='0〜100 の数字を入れてください'}r.hand=true;return r}
+  if(bad){r.msg='面積を読めないピークがあるので、計算していません';return r}
+  r.tot=use.reduce((a,p)=>a+hpNum(p.area),0);if(!(r.tot>0)){r.msg='面積の合計が 0 です';return r}
+  if(m.kind==='Chiral'){if(use.length!==2){r.msg=`ee は2本のピークから計算します（いま ${use.length} 本）。ほかは「除外」に`;return r}
+    const a=use.map(p=>hpNum(p.area));r.ee=Math.abs(a[0]-a[1])/r.tot*100;r.er=a.map(x=>x/r.tot*100);return r}
+  r.main=use.find(p=>p.main)||null;if(!r.main){r.msg='目的物のピークを ★ で選んでください';return r}
+  r.pur=hpNum(r.main.area)/r.tot*100;return r}
+const hpVal=r=>r.ee!==null?r.ee:r.pur,hpUnit=(m,r)=>m.kind==='Chiral'?'% ee':r.hand?'%':'area%';
+const hpSort=l=>[...l].sort((a,b)=>(a.at||0)-(b.at||0)),hpCond=m=>JSON.stringify([m.kind,...['col','mob','nm','fl','tp'].map(k=>(m.c?.[k]||'').trim())]);
+const hpDate=(t,sep=' ')=>{const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}${sep}${p2(d.getHours())}:${p2(d.getMinutes())}`};
+function hpLatest(e){if(!Array.isArray(e.hplc))return'';const m=hpSort(e.hplc).filter(m=>hpVal(hpCalc(m))!==null).pop();if(!m)return'';const r=hpCalc(m);return`<div class="bx-pur">${esc(m.kind)} <b>${hpPc(hpVal(r))}</b> ${hpUnit(m,r)}${m.name?' · '+esc(m.name):''}</div>`}
+/* 装置の表（Shimadzu・Waters・Agilent など）やカンマ区切り・空白区切りから、最初の1表を読む */
+function hpParse(text){const lines=text.normalize('NFKC').replace(/\r/g,'').split('\n').filter(l=>l.trim()),out=[];let how='',more=false;
+  const isRt=c=>/^(r\.?\s*t\.?|t\s*r|ret.*|r\.?\s*time.*|保持時間.*|rt.*)(\s*[\[(].*)?$/i.test(c)&&!/window|index|factor/i.test(c),isPc=c=>/(area|面積)/i.test(c)&&/%|percent|率|比/i.test(c),isAr=c=>/(area|面積)/i.test(c)&&!isPc(c),isNm=c=>/^(name|compound.*|peak name|化合物.*|ピーク名|成分.*|id#? name)$/i.test(c);
+  const chem=lines.findIndex(l=>/RetTime\s+Type/i.test(l));
+  if(chem>=0){for(const l of lines.slice(chem+1)){if(/RetTime\s+Type/i.test(l)){more=true;break}const m=l.match(/^\s*\d+\s+([\d.]+)\s+.*?([\d.]+(?:e[+-]?\d+)?)\s+([\d.]+(?:e[+-]?\d+)?)\s+([\d.]+(?:e[+-]?\d+)?)\s*$/i);if(m)out.push({rt:m[1],area:m[2],n:''})}return{out,how:'RetTime / Area',more}}
+  const tab=lines.some(l=>l.includes('\t')),csv=l=>[...l.matchAll(/("([^"]*)"|[^,]*)(,|$)/g)].map(m=>m[2]??m[1]).slice(0,-1).concat(/,$/.test(l)?['']:[]);
+  const cut=l=>(tab?l.split('\t'):/,/.test(l)&&!/^\s*[\d.]+\s+[\d,.]+\s*$/.test(l)?csv(l):/\s{2,}/.test(l.trim())?l.trim().split(/\s{2,}/):l.trim().split(/\s+/)).map(c=>c.trim());
+  const rows=lines.map(cut),h=rows.findIndex(r=>r.some(isRt)&&r.some(c=>isAr(c)||isPc(c)));
+  if(h>=0){const H=rows[h],a=H.findIndex(isRt),b0=H.findIndex(isAr),b=b0>=0?b0:H.findIndex(isPc),c=H.findIndex(isNm);how=`${H[a]} / ${H[b]}`;
+    for(const r of rows.slice(h+1)){if(r.some(isRt)&&r.some(c=>isAr(c)||isPc(c))){more=true;break}if(/^(total|合計|sum)/i.test(r.find(x=>x)||''))continue;if(!isNaN(hpNum(r[a]))&&!isNaN(hpNum(r[b])))out.push({rt:r[a],area:r[b].replace(/,/g,''),n:c>=0?r[c]||'':''})}
+    return{out,how,more}}
+  /* 見出しがない場合：先頭が 1,2,3… の通し番号なら捨て、最初の2つの数字を保持時間・面積とみなす */
+  const nums=rows.map(r=>r.filter(c=>!isNaN(hpNum(c)))).filter(r=>r.length>1),seq=nums.length>0&&nums.every((r,i)=>r.length>2&&hpNum(r[0])===i+1);
+  for(const r of nums){const q=seq?r.slice(1):r;out.push({rt:q[0],area:q[1].replace(/,/g,''),n:''})}return{out,how:'見出しなし：1つ目を保持時間、2つ目を面積',more}}
+const hpStr=()=>JSON.stringify(hp()),hpSnap=()=>{hpHist.push(hpStr());if(hpHist.length>60)hpHist.shift()};
+function hpMove(back){const was=hpStr(),r=hpRedo[hpRedo.length-1];if(back?!hpHist.length:!r||r.id!==E.id||r.at!==was){if(!back)hpRedo=[];toast(back?'取り消す編集はありません':'やり直す編集はありません');return}
+  const to=back?hpHist.pop():(hpRedo.pop(),r.to);E.hplc=JSON.parse(to);if(back)hpRedo.push({id:E.id,at:to,to:was});else hpHist.push(was);save();renderHp()}
+function hpSticks(r){const P=r.use.map(p=>({t:hpNum(p.rt),a:hpNum(p.area),m:p===r.main})).filter(p=>!isNaN(p.t));if(!P.length||!(r.tot>0))return'';
+  const x1=Math.max(...P.map(p=>p.t))*1.08||1,top=Math.max(...P.map(p=>p.a));
+  return`<svg viewBox="0 0 100 46" preserveAspectRatio="none" role="img" aria-label="保持時間と面積の略図"><line class="x" x1="0" y1="45" x2="100" y2="45"/>${P.map(p=>`<line${p.m?' class="m"':''} x1="${(p.t/x1*100).toFixed(2)}" x2="${(p.t/x1*100).toFixed(2)}" y1="45" y2="${(45-Math.max(3,p.a/top*42)).toFixed(1)}"/>`).join('')}</svg>`}
+function renderHp(){const L=hpSort(hp()),r0=hpRedo[hpRedo.length-1];$('hpUndo').disabled=!hpHist.length;$('hpRedo').disabled=!r0||r0.id!==E.id||r0.at!==hpStr();$('hpMsg').textContent=L.length?`${L.length} 測定`:'';$('hpList').classList.remove('enter');
+  if(!L.length){$('hpList').innerHTML='<p class="muted small">まだ測定がない。下の「+ 測定」から。</p>';return}
+  $('hpList').innerHTML=L.map((m,i)=>{const r=hpCalc(m),v=hpVal(r);let d='';
+    /* 差は、種類も条件も同じ直前の測定とだけ比べる */
+    if(v!==null)for(let j=i-1;j>=0;j--){if(hpCond(L[j])!==hpCond(m))continue;const q=hpCalc(L[j]),w=hpVal(q);if(w===null||!!q.hand!==!!r.hand)continue;const k=+(v-w).toFixed(2);d=`<span class="hp-d ${k>0?'up':k<0?'dn':''}">${k>0?'▲ +':k<0?'▼ −':'± '}${Math.abs(k).toFixed(2)} pt（前回${L[j].name?' '+esc(L[j].name):''} ${hpPc(w)}）</span>`;break}
+    const c=m.c||{},t=r.main?`tR ${esc(r.main.rt)} min`:r.er?`er ${r.er.map(x=>x.toFixed(1)).join(' : ')}`:'';
+    return`<button class="hp-c" data-hid="${esc(m.id)}"><span class="hd"><b>${esc(m.name||'（試料名なし）')}</b><span class="hp-k">${esc(m.kind)}</span></span><span class="hp-p">${hpPc(v)} <small>${hpUnit(m,r)}</small></span>${d}${v===null&&r.msg?`<span class="hp-d dn">${esc(r.msg)}</span>`:''}${hpSticks(r)}<span class="s">${[t,r.rows.length?`${r.use.length} ピーク`+(r.rows.length>r.use.length?`（除外 ${r.rows.length-r.use.length}）`:''):'',c.nm?esc(c.nm)+(/^\d+$/.test(c.nm)?' nm':''):''].filter(Boolean).join(' · ')}</span><span class="s">${hpDate(m.at)}${c.col?' · '+esc(c.col):''}</span>${m.note?`<span class="s">${esc(first(m.note))}</span>`:''}</button>`}).join('')}
+/* 新しい測定は、同じ種類の直近の条件を引き継ぐ（この実験になければほかの実験から） */
+function hpLast(kind){const own=hpSort(hp()).filter(m=>m.kind===kind).pop();if(own)return own.c;return hpSort(S.exps.flatMap(e=>Array.isArray(e.hplc)?e.hplc:[])).filter(m=>m.kind===kind).pop()?.c}
+function hpNew(from){hpSnap();const kind=from?.kind||hpSort(hp()).pop()?.kind||'HPLC',m={id:newId(),kind,name:'',at:Date.now(),c:{...(from?.c||hpLast(kind)||{})},pk:[],pur:'',note:''};hp().push(m);save();hpOpen(m.id,true)}
+function hpOpen(id,fresh){hpId=id;const m=hpGet();if(!m){hpId=null;return}hpFresh=!!fresh;if(!fresh)hpSnap();m.c??={};m.pk??=[];
+  $('hpLoc').innerHTML=`${fresh?'NEW ':''}MEASUREMENT · <b>${esc(E.name)}</b>`;$('hpN').value=m.name||'';$('hpAt').value=hpDate(m.at||Date.now(),'T');$('hpPaste').value='';$('hpP').value=m.pur??'';$('hpNote').value=m.note||'';
+  const all=S.exps.flatMap(e=>Array.isArray(e.hplc)?e.hplc:[]),opt=k=>[...new Set(all.map(x=>x.c?.[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');$('hpCols').innerHTML=opt('col');$('hpMobs').innerHTML=opt('mob');
+  hpFill();$('hpSheet').hidden=false;$('hpSheet').querySelector('.pn').scrollTop=0;fitTA($('hpNote'));$('hpN').focus({preventScroll:true})}
+function hpFill(){const m=hpGet();$('hpKind').innerHTML=HPK.map(k=>`<button data-k="${k}" aria-pressed="${m.kind===k}">${k}</button>`).join('');for(const i of $('hpSheet').querySelectorAll('[data-c]'))i.value=m.c[i.dataset.c]||'';hpRows()}
+function hpRows(){const m=hpGet();$('hpPw').hidden=!!m.pk.length;$('hpT').innerHTML=m.pk.length?`<div class="hp-r h"><span>目的物</span><span>tR (min)</span><span>面積</span><span class="pc">%</span><span class="nm">名前</span><span>除外</span><span></span></div>`+m.pk.map((p,i)=>`<div class="hp-r" data-i="${i}"><button data-hp="main" role="radio" aria-label="このピークを目的物にする">★</button><input data-f="rt" class="hp-num" inputmode="decimal" autocomplete="off" aria-label="保持時間" value="${esc(p.rt)}"><input data-f="area" class="hp-num" inputmode="decimal" autocomplete="off" aria-label="面積" value="${esc(p.area)}"><span class="pc"></span><input data-f="n" class="nm" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="ピークの名前" placeholder="名前（任意）" value="${esc(p.n||'')}"><button data-hp="ex" aria-label="溶媒ピークなどを計算から除く">除外</button><button data-hp="rm" aria-label="ピークを削除">×</button></div>`).join(''):'';hpSum()}
+function hpSum(){const m=hpGet(),r=hpCalc(m),v=hpVal(r);for(const x of $('hpT').querySelectorAll('[data-i]')){const p=m.pk[+x.dataset.i],a=hpNum(p.area);x.classList.toggle('off',!!p.ex);x.querySelector('[data-hp=main]').setAttribute('aria-checked',!!p.main);x.querySelector('[data-hp=main]').disabled=!!p.ex||m.kind==='Chiral';x.querySelector('[data-hp=ex]').setAttribute('aria-pressed',!!p.ex);
+    x.querySelector('.pc').textContent=p.ex?'除外':r.tot>0&&!isNaN(a)?hpPc(a/r.tot*100):'—';for(const k of['rt','area'])x.querySelector(`[data-f=${k}]`).classList.toggle('bad',!!String(p[k]).trim()&&isNaN(hpNum(p[k])))}
+  $('hpSum').innerHTML=`<span class="hp-p">${hpPc(v)} <small>${hpUnit(m,r)}</small></span>${r.er?`<div class="muted small">er ${r.er.map(x=>x.toFixed(2)).join(' : ')}</div>`:''}${r.msg?`<div class="small warn">${esc(r.msg)}</div>`:r.main?`<div class="muted small">tR ${esc(r.main.rt)} min の面積 ÷ ${r.use.length} ピークの合計${r.rows.length>r.use.length?`（除外 ${r.rows.length-r.use.length}）`:''}</div>`:''}`}
+function hpClose(){if(!hpId)return;const m=hpGet();hpId=null;$('hpSheet').hidden=true;
+  if(hpFresh&&m&&!m.name&&!m.pk.length&&!String(m.pur||'').trim()&&!m.note){hp().splice(hp().indexOf(m),1);hpHist.pop()}else if(hpHist[hpHist.length-1]===hpStr())hpHist.pop();
+  save();renderHp();const c=m&&[...$('hpList').querySelectorAll('.hp-c')].find(x=>x.dataset.hid===m.id);if(c){c.focus({preventScroll:true});c.scrollIntoView({block:'nearest'});if(hpFresh)pulse(c,'glowing',1400)}}
+function hpRead(){const t=$('hpPaste').value;if(!t.trim()){toast('表を貼り付けてください');return}const{out,how,more}=hpParse(t),m=hpGet();if(!out.length){toast('ピークを読み取れませんでした。保持時間と面積の列を含めてコピーしてください');return}
+  let k=0;out.forEach((p,i)=>{if(hpNum(p.area)>hpNum(out[k].area))k=i});const had=m.pk.length;if(had){hpHist.push(hpStr())}m.pk=out.map((p,i)=>({...p,main:i===k,ex:false}));m.pur='';$('hpPaste').value='';save();hpRows();
+  toast(`${out.length} ピーク（${how}）${had?'に入れ替え':'を読み取り'} · 最大のピークを目的物に`+(more?' · 表が複数あり、最初の1つだけ':''))}
+/* ELN に貼る英文 */
+function hpText(m){const r=hpCalc(m),v=hpVal(r),c=m.c||{},nm=c.nm?(/^\d+$/.test(c.nm.trim())?c.nm.trim()+' nm':c.nm.trim()):'',f=x=>x.toFixed(2);
+  const head=`${m.kind==='Chiral'?'Chiral HPLC':m.kind}${m.name?` (${m.name})`:''}, ${hpDate(m.at)}: `,val=v===null?'purity not determined':m.kind==='Chiral'?`${hpPc(v)}% ee`+(r.er?` (er ${r.er.map(x=>x.toFixed(1)).join(':')})`:''):`purity ${hpPc(v)}${r.hand?'%':' area%'}`;
+  const cond=[c.col&&`column: ${c.col}`,c.mob&&`mobile phase: ${c.mob}`,c.fl&&`flow rate: ${c.fl}${/^[\d.]+$/.test(c.fl.trim())?' mL/min':''}`,c.tp&&`temp.: ${c.tp}${/^[\d.]+$/.test(c.tp.trim())?' ℃':''}`].filter(Boolean).join('; ');
+  const pk=r.tot>0?r.use.map(p=>`${p.rt} (${f(hpNum(p.area)/r.tot*100)}%${p.n?', '+p.n:''})`).join(', '):'',ex=r.rows.filter(p=>p.ex).map(p=>p.rt).join(', ');
+  return head+val+(nm?` at ${nm}`:'')+(r.main?`, tR = ${r.main.rt} min`:'')+'.'+(cond?` ${cond[0].toUpperCase()+cond.slice(1)}.`:'')+(pk?` Peaks, tR/min (area%): ${pk}.`:'')+(ex?` Excluded: ${ex} min.`:'')+(m.note?.trim()?` ${m.note.trim().replace(/\n+/g,' ')}`:'')}
+$('hpAdd').onclick=()=>hpNew();$('hpUndo').onclick=()=>hpMove(true);$('hpRedo').onclick=()=>hpMove(false);
+$('hpList').addEventListener('click',e=>{const b=e.target.closest('.hp-c');if(b)hpOpen(b.dataset.hid)});
+$('hpPaste').addEventListener('paste',()=>setTimeout(()=>{if(hpId)hpRead()},0));
+$('hpSheet').addEventListener('input',e=>{const m=hpGet(),t=e.target;if(!m)return;const row=t.closest('[data-i]');
+  if(t.dataset.f&&row)m.pk[+row.dataset.i][t.dataset.f]=t.value;else if(t.dataset.c)m.c[t.dataset.c]=t.value;else if(t.id==='hpN')m.name=t.value;else if(t.id==='hpP')m.pur=t.value;else if(t.id==='hpNote'){m.note=t.value;fitTA(t)}else if(t.id==='hpAt'){const d=new Date(t.value).getTime();if(d)m.at=d}else return;save();hpSum()});
+$('hpSheet').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hpClose()}else if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!e.isComposing){e.preventDefault();
+  const row=e.target.closest('[data-i]');if(!row){const f=[...$('hpSheet').querySelectorAll('input')].filter(x=>x.offsetParent),n=f[f.indexOf(e.target)+1];n?n.focus():$('hpNote').focus();return}
+  if(e.target.dataset.f==='rt')row.querySelector('[data-f=area]').focus();else{const n=row.nextElementSibling;if(n)n.querySelector('[data-f=rt]').focus();else hpAddPk()}}});
+function hpAddPk(){const m=hpGet();m.pk.push({rt:'',area:'',n:'',main:!m.pk.length,ex:false});m.pur='';save();hpRows();$('hpT').lastElementChild.querySelector('[data-f=rt]').focus()}
+$('hpSheet').addEventListener('click',e=>{if(e.target===$('hpSheet')){hpClose();return}const m=hpGet(),k=e.target.closest('[data-k]');if(!m)return;
+  if(k){const old=m.kind;m.kind=k.dataset.k;if(!m.pk.length&&old!==m.kind){const c=hpLast2(m);if(c)m.c={...c}}save();hpFill();return}
+  const b=e.target.closest('[data-hp]');if(!b)return;const a=b.dataset.hp,i=+(b.closest('[data-i]')?.dataset.i??-1);
+  if(a==='ok')hpClose();if(a==='read')hpRead();if(a==='add')hpAddPk();
+  if(a==='main'){m.pk.forEach((p,j)=>p.main=j===i);save();hpSum()}
+  if(a==='ex'){const p=m.pk[i];p.ex=!p.ex;if(p.ex)p.main=false;save();hpSum()}
+  if(a==='rm'){m.pk.splice(i,1);save();hpRows()}
+  if(a==='copy')copyText(hpText(m),'COPIED');
+  if(a==='memo'){const t=hpText(m);E.memo=(E.memo&&!E.memo.endsWith('\n')?E.memo+'\n':E.memo)+t+'\n';$('memo').value=E.memo;save();toast('MEMO の末尾に追記しました')}
+  if(a==='dup'){hpClose();hpNew(m)}
+  if(a==='del'){hpId=null;$('hpSheet').hidden=true;hp().splice(hp().indexOf(m),1);if(hpHist[hpHist.length-1]===hpStr())hpHist.pop();save();renderHp();toast(`「${m.name||'測定'}」を削除しました · UNDO で戻せます`)}});
+/* 種類を変えたら、その種類で前に使った条件へ（いま開いている測定は除く） */
+function hpLast2(m){return hpSort(S.exps.flatMap(e=>Array.isArray(e.hplc)?e.hplc:[])).filter(x=>x.kind===m.kind&&x!==m).pop()?.c}
 function nextName(){let n=S.exps.length+1;while(S.exps.some(x=>x.name==='Exp '+n))n++;return'Exp '+n}
 function addExp(from){const e=blankExp(from?from.name+' (2)':nextName());if(from){e.route=from.route;e.draft=from.route;e.flow=flowCopy(from.flow)}
   S.exps.push(e);save();switchExp(e.id,true);openExSheet(true);if(!from&&location.hash!=='#route')location.hash='route'}
@@ -1580,7 +1733,7 @@ function autoRep(e){const isMemo=e.target.id==='memo';if(isMemo&&e.inputType==='
     putIn(ta,rep.replace(/^ /,/\s$/.test(before.slice(0,m.index))?'':' ').replace(/ {2,}/g,' '),m.index,a);break}}}
 /* ROUTE・工程追加でも記号の置き換え（各欄の input 処理より先に書き換える） */
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='memo'||!t.matches?.('textarea,input:not([type]),input[type=text]'))return;
-  if(t.closest('[data-screen=route],#sheet,#addSheet,#flSheet,#xNote')&&!t.matches('#shD,#adD,#flD'))autoRep(e)},true);
+  if(t.closest('[data-screen=route],#sheet,#addSheet,#flSheet,#hpSheet,#xNote')&&!t.matches('#shD,#adD,#flD,#hpPaste,.hp-num'))autoRep(e)},true);
 function grow(){const ta=$('memo');if(ta.offsetParent===null)return;const y=scrollY;ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px';scrollTo(0,y)}
 addEventListener('resize',()=>grow());
 function memoStat(){grow();const v=$('memo').value;$('memoInfo').textContent=v?`${v.length} chars · ${v.split(/\s+/).filter(Boolean).length} words`:''}
@@ -1588,9 +1741,9 @@ async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('off');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('off'),2600)}
 
 /* ---------- routing + Branch Resolve ---------- */
-const SCREENS=['menu','board','run','route','memo','flow','config'];
+const SCREENS=['menu','board','run','route','memo','flow','hplc','config'];
 function show(name){
-  $('exps').hidden=$('xNote').hidden=!['run','route','memo','flow'].includes(name);if(!$('exps').hidden)renderExps();
+  $('exps').hidden=$('xNote').hidden=!['run','route','memo','flow','hplc'].includes(name);if(!$('exps').hidden)renderExps();
   if(!SCREENS.includes(name))name='menu';
   for(const a of $('tabs').children){if(a.dataset.tab===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}setBarH();
   document.querySelectorAll('.screen').forEach(s=>{const on=s.dataset.screen===name;s.hidden=!on;if(on){s.classList.remove('entering');void s.offsetWidth;s.classList.add('entering')}});
@@ -1600,6 +1753,7 @@ function show(name){
   if(name==='route'){animNext=true;let m='card';try{m=localStorage.getItem(KEY+'-mode')||'card'}catch(e){}hist=[];setMode(m)}
   if(name==='memo'){$('memo').value=E.memo;memoStat();renderPhr();stagger(document.querySelector('[data-screen=memo]'),'.tools,.phead,.phr>button,#memo,.row,h2,.kv')}
   if(name==='config'){$('optAuto').checked=S.opt.auto;$('optLog').checked=S.opt.log;$('optBeep').checked=S.opt.beep;$('optSplash').checked=S.opt.splash;$('dictText').value=S.dict.join('\n')}
+  if(name==='hplc'){hpHist=[];renderHp();stagger($('hpList'),'.hp-c')}
   if(name==='flow'){flHist=[];flSync();save();renderFlow();flHome();stagger($('fc'),'.fn,.fl')}
   if(name==='board'){renderBoard();stagger(document.querySelector('[data-screen=board]'),'.lead,.bx,.bx-add','.bx.s-up,.bx.s-run')}
   if(name==='menu'){tick();renderNow();if(!$('splash')?.isConnected)stagger(document.querySelector('[data-screen=menu]'),'.lead,.branch,.now','.now.run')}
@@ -1607,7 +1761,7 @@ function show(name){
   window.scrollTo(0,0);
 }
 const route=()=>show(location.hash.slice(1)||'menu');
-document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const to={Digit0:'',Digit1:'board',Digit2:'run',Digit3:'route',Digit4:'memo',Digit5:'flow'}[e.code];
+document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const to={Digit0:'',Digit1:'board',Digit2:'run',Digit3:'route',Digit4:'memo',Digit5:'flow',Digit6:'hplc'}[e.code];
   if(to===undefined)return;e.preventDefault();if(document.querySelector('.sheet:not([hidden])'))return;location.hash=to});
 addEventListener('hashchange',route);
 let busy=false;
@@ -1675,7 +1829,7 @@ let focV='';document.addEventListener('focusin',e=>{focV=e.target.value},true);
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing||(k!=='z'&&k!=='y'))return;
   const back=k==='z'&&!e.shiftKey,scr=document.querySelector('.screen:not([hidden])')?.dataset.screen,t=e.target;
   if(document.querySelector('.sheet:not([hidden])')||sd.i!==null||drag.p!==null||bd.id)return;
-  const act={run:()=>runMove(back,E.id),board:()=>runMove(back),route:()=>routeMove(back),flow:()=>flowMove(back)}[scr];if(!act)return;
+  const act={run:()=>runMove(back,E.id),board:()=>runMove(back),route:()=>routeMove(back),flow:()=>flowMove(back),hplc:()=>hpMove(back)}[scr];if(!act)return;
   if(t.matches?.('input,textarea')){if(!t.closest('[data-screen=route]'))return;const v=t.value;
     if(!back||v!==focV){setTimeout(()=>{if(t.isConnected&&document.activeElement===t&&t.value===v)act()},0);return}}
   e.preventDefault();act()});

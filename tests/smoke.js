@@ -227,7 +227,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const RB='Route B\n  Stage 1\n    Reaction\n      Cool to 0 ℃ | 10\n      Stir | 5\n    Workup\n      Filter | 3';
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:RB,draft:RB,cur:1,doneIx:[0],remain:null,endAt:null,memo:''}]});
     await q.goto(url+'#run');await q.waitForTimeout(2500);
-    for(const t of ['board','route','memo','flow','run']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);
+    for(const t of ['board','route','memo','flow','hplc','run']){await q.click(`#tabs [data-tab="${t}"]`);await q.waitForTimeout(150);
       ok((await q.evaluate(()=>location.hash))==='#'+t&&(await q.getAttribute(`#tabs [data-tab="${t}"]`,'aria-current'))==='page',`タブ ${w}px：${t.toUpperCase()} へ直接移る`)}
     ok(await q.isVisible('#tabs')&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`タブ ${w}px：常に見えて横にはみ出さない`);
     if(w>1000){await q.keyboard.press('Alt+3');await q.waitForTimeout(150);ok((await q.evaluate(()=>location.hash))==='#route','タブ：Alt+3 で ROUTE');await q.keyboard.press('Alt+2');await q.waitForTimeout(150)}
@@ -292,7 +292,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);
-    ok(await q.waitForFunction(()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===6},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
+    ok(await q.waitForFunction(()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===7},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
     await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#steps button[data-i="2"]');
     ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');
@@ -517,10 +517,47 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.goto(url+'#board');await q.waitForTimeout(400);await q.locator('.bx[data-ex=e1] [data-bx=go]').tap();await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash+!!JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0].endAt))==='#boardtrue','BOARD 390px：START は移動せずに効く');await q.close()});
   // FLOW は他の画面と同格：メニュー・タブ・Alt+5
   for(const w of [1366,390,360])job(async()=>{const q=await b.newPage({viewport:{width:w,height:844}});await q.goto(url);await q.waitForTimeout(3800);if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-menu-${w}.png`});
-    const m=await q.$$eval('.branch',x=>x.map(e=>[e.dataset.to,e.scrollWidth<=e.clientWidth+1]));ok(m.map(x=>x[0]).join()==='run,route,memo,flow,board'&&m.every(x=>x[1]),`FLOW 独立 ${w}px：メニューに並び、文字がはみ出さない `+JSON.stringify(m));
+    const m=await q.$$eval('.branch',x=>x.map(e=>[e.dataset.to,e.scrollWidth<=e.clientWidth+1]));ok(m.map(x=>x[0]).join()==='run,route,memo,flow,hplc,board'&&m.every(x=>x[1]),`FLOW 独立 ${w}px：メニューに並び、文字がはみ出さない `+JSON.stringify(m));
     await q.click('.branch[data-to=flow]');await q.waitForTimeout(900);const t=await q.$$eval('#tabs a',x=>x.map(e=>[e.textContent,e.scrollWidth<=e.clientWidth,Math.round(e.getBoundingClientRect().top)]));
-    ok((await q.evaluate(()=>location.hash))==='#flow'&&(await q.getAttribute('#tabs [data-tab=flow]','aria-current'))==='page'&&t.length===5&&t.every(x=>x[1]&&x[2]===t[0][2])&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`FLOW 独立 ${w}px：タブが1段に収まる `+JSON.stringify(t));
+    ok((await q.evaluate(()=>location.hash))==='#flow'&&(await q.getAttribute('#tabs [data-tab=flow]','aria-current'))==='page'&&t.length===6&&t.every(x=>x[1]&&x[2]===t[0][2])&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`FLOW 独立 ${w}px：タブが1段に収まる `+JSON.stringify(t));
     await q.keyboard.press('Alt+4');await q.waitForTimeout(200);await q.keyboard.press('Alt+5');await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash))==='#flow'&&!(await q.$('#flLink')),`FLOW 独立 ${w}px：Alt+5`);await q.close()});
+  // HPLC：ピーク表の読み取り、純度の計算、推移
+  job(async()=>{const q=await b.newPage();await q.goto(url+'#hplc');await q.waitForTimeout(500);const T='HPLC 読み取り：',P=t=>q.evaluate(t=>{const r=hpParse(t);return r.out.map(p=>p.rt+'/'+p.area+(p.n?'/'+p.n:'')).join(' ')+(r.more?' +':'')},t);
+    ok(await P('Peak#\tRet. Time\tArea\tHeight\tArea%\n1\t3.215\t12345\t900\t1.2\n2\t5.482\t1,012,345\t88000\t98.8\nTotal\t\t1024690\t88900\t100')==='3.215/12345 5.482/1012345',T+'タブ区切り、合計行を除く、桁区切り');
+    ok(await P('Name,Retention Time (min),% Area,Area\nSM,2.10,1.0,100\nProduct,4.55,99.0,9900')==='2.10/100/SM 4.55/9900/Product',T+'カンマ区切り、名前つき、面積%より面積を優先');
+    ok(await P('Peak RetTime Type  Width     Area      Height     Area  \n  #   [min]        [min]   [mAU*s]     [mAU]        %\n----|-------|----|-------|----------|----------|--------|\n   1   2.345 BB    0.0800  123.45678   20.12345   2.4000\n   2   4.567 MM R  0.0900 5020.12000 900.00000  97.6000\nTotals :             5143.57678')==='2.345/123.45678 4.567/5020.12000',T+'ChemStation 形式');
+    ok(await P('No.\t保持時間\t面積\t面積%\n1\t３.２\t５００\t5\n2\t6.1\t9500\t95\n合計\t\t10000\t100')==='3.2/500 6.1/9500',T+'日本語の見出し、全角の数字');
+    ok(await P('Peak#\tR.Time\tArea\n1\t2.0\t10\n\nPeak#\tR.Time\tArea\n1\t2.1\t20')==='2.0/10 +',T+'複数の表は最初だけ、続きがあると分かる');
+    ok(await P('1 2.0 10 5\n2 3.0 90 95')==='2.0/10 3.0/90'&&await P('2.0 10\n3.0 90')==='2.0/10 3.0/90',T+'見出しなし');
+    ok(await P('Dissolved in EtOH')==='',T+'表でない文は読まない');
+    const C=(m)=>q.evaluate(m=>{const r=hpCalc(m);return[r.pur,r.ee,!!r.msg].join()},m),k=(rt,area,main,ex)=>({rt,area,main,ex});
+    ok(await C({kind:'HPLC',pk:[k('1','100',false,true),k('2','100'),k('3','900',true)]})==='90,,false',T+'除外したピークは分母に入らない');
+    ok(await C({kind:'HPLC',pk:[k('2','1x0'),k('3','900',true)]})===',,true'&&await C({kind:'HPLC',pk:[k('2','100'),k('3','900')]})===',,true',T+'読めない面積・目的物なしでは純度を出さない');
+    ok(await C({kind:'Chiral',pk:[k('5','975'),k('7','25')]})===',95,false'&&await C({kind:'Chiral',pk:[k('5','975'),k('7','25'),k('9','1')]})===',,true',T+'ee は2本のときだけ');
+    ok(await C({kind:'HPLC',pk:[],pur:'98.5'})==='98.5,,false'&&await C({kind:'HPLC',pk:[],pur:'120'})===',,true',T+'純度だけの記録、範囲外は受けない');
+    ok(await q.evaluate(()=>hpPc(99.999)==='>99.99'&&hpPc(100)==='100.00'&&hpPc(99.99)==='99.99'),T+'100% 未満を 100.00 と丸めない');await q.close()});
+  for(const w of [1366,390,360])job(async()=>{const q=await b.newPage({viewport:{width:w,height:844}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`HPLC ${w}px：`;
+    await q.goto(url);await q.waitForTimeout(3800);await q.click('.branch[data-to=hplc]');await q.waitForTimeout(1000);const L=()=>q.evaluate(()=>{const d=JSON.parse(localStorage.getItem('amadeus-synthesis-v1'));return d.exps[0].hplc||[]});
+    ok(await q.isVisible('#exps .ex')&&await q.isVisible('#expNote')&&(await q.getAttribute('#tabs [data-tab=hplc]','aria-current'))==='page',T+'メニューから開き、上部のノートも出る');
+    await q.click('#hpAdd');await q.click('[data-hp=ok]');ok(!(await L()).length&&await q.isDisabled('#hpUndo'),T+'何も書かずに閉じたら残らない');
+    const add=async(n,t)=>{await q.click('#hpAdd');await q.fill('#hpN',n);await q.fill('#hpPaste',t);await q.click('[data-hp=read]')};
+    await add('Crude','Peak#\tRet. Time\tArea\n1\t1.2\t500\n2\t3.4\t1500\n3\t5.6\t8000');ok((await q.textContent('#hpSum')).startsWith('80.00 area%'),T+'最大のピークを目的物にして純度を出す');
+    await q.click('#hpT [data-i="0"] [data-hp=ex]');ok((await q.textContent('#hpSum')).startsWith('84.21'),T+'溶媒ピークの除外');
+    await q.click('#hpT [data-i="1"] [data-hp=main]');ok((await q.textContent('#hpSum')).startsWith('15.79'),T+'目的物の変更');await q.click('#hpT [data-i="2"] [data-hp=main]');
+    await q.fill('#hpCol','C18, 4.6 × 150 mm');await q.fill('#hpNm','254');await q.fill('#hpTp','40');ok((await q.inputValue('#hpTp'))==='40',T+'温度欄');
+    const fit=await q.evaluate(()=>{const p=document.querySelector('#hpSheet .pn');return[p.scrollWidth<=p.clientWidth,...[...p.querySelectorAll('button,input,textarea')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect(),o=p.getBoundingClientRect();return r.left>=o.left-1&&r.right<=o.right+1&&(e.tagName!=='BUTTON'||e.scrollWidth<=e.clientWidth+1)})]});ok(fit.every(Boolean),T+'入力画面がはみ出さない '+fit.map(Number).join(''));
+    if(process.env.SHOT){await q.waitForTimeout(3000);await q.screenshot({path:process.env.SHOT+`/as-hpin-${w}.png`})}await q.click('[data-hp=ok]');
+    await add('After column','Peak#\tRet. Time\tArea\n1\t3.4\t100\n2\t5.6\t9900');ok((await q.inputValue('#hpCol'))==='C18, 4.6 × 150 mm'&&(await q.inputValue('#hpNm'))==='254',T+'前の条件を引き継ぐ');await q.click('[data-hp=ok]');
+    ok(/99\.00.*▲ \+14\.79 pt/.test(await q.textContent('.hp-c:nth-child(2)')),T+'同じ条件の前回との差');
+    await q.click('.hp-c:nth-child(2)');await q.fill('#hpNm','220');await q.click('[data-hp=ok]');ok(!(await q.textContent('.hp-c:nth-child(2)')).includes('pt'),T+'条件が違えば比べない');
+    await q.keyboard.press('Control+z');ok((await L())[1].c.nm==='254',T+'Ctrl+Z');await q.keyboard.press('Control+y');ok((await L())[1].c.nm==='220',T+'Ctrl+Y');await q.click('#hpUndo');
+    await q.click('.hp-c:nth-child(2)');await q.click('[data-hp=memo]');const mm=await q.evaluate(()=>JSON.parse(localStorage.getItem('amadeus-synthesis-v1')).exps[0].memo);ok(/^HPLC \(After column\), .*: purity 99\.00 area% at 254 nm, tR = 5\.6 min\. Column: C18.*temp\.: 40 ℃\. Peaks, tR\/min \(area%\): 3\.4 \(1\.00%\), 5\.6 \(99\.00%\)\.\n$/.test(mm),T+'MEMO への英文 '+mm.trim());
+    await q.click('[data-hp=del]');ok((await L()).length===1,T+'削除');await q.click('#hpUndo');ok((await L()).length===2,T+'削除を戻せる');
+    await q.click('#hpAdd');await q.click('[data-hp=add]');await q.keyboard.type('2.5');await q.keyboard.press('Enter');await q.keyboard.type('975');await q.keyboard.press('Enter');await q.keyboard.type('3.5');await q.keyboard.press('Enter');await q.keyboard.type('25');await q.click('#hpKind [data-k=Chiral]');await q.fill('#hpN','Final');ok(/^95\.00 % ee/.test(await q.textContent('#hpSum'))&&(await q.textContent('#hpSum')).includes('97.50 : 2.50'),T+'手入力（Enter で次へ）と Chiral の ee');await q.keyboard.press('Escape');ok(!(await q.isVisible('#hpSheet'))&&(await L()).length===3,T+'Esc で閉じても残る');
+    await q.waitForTimeout(3000);await q.evaluate(()=>scrollTo(0,0));if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-hplc-${w}.png`});
+    ok((await q.evaluate(()=>document.documentElement.scrollWidth))<=w,T+'横にはみ出さない');await q.reload();await q.waitForTimeout(500);ok((await q.$$('.hp-c')).length===3,T+'読み直しても残る');
+    await q.click('#tabs [data-tab=board]');await q.waitForTimeout(400);ok((await q.textContent('.bx-pur')).startsWith('Chiral 95.00 % ee'),T+'BOARD に最新の値');
+    await q.keyboard.press('Alt+6');await q.waitForTimeout(200);ok((await q.evaluate(()=>location.hash))==='#hplc'&&!errs.length,T+'Alt+6、エラーなし '+errs.join(' '));await q.close()});
   // BOARD のカードを並べ替え
   for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:844}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`BOARD 並べ替え ${w}px：`;
     const X=(i,n)=>({id:'e'+i,name:n,route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],remain:null,endAt:i===1?Date.now()+500000:null,memo:''});await seedPg(q,{v:2,active:'e1',exps:[X(1,'A'),X(2,'B'),X(3,'C')]});
