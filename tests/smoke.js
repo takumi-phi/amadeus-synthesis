@@ -658,7 +658,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.reload();await q.waitForTimeout(2300);ok((await q.$$eval('.fn',x=>x.length))===6&&(await q.textContent('#flMsg')).startsWith('5 操作'),T+'再読込後も残る');
     await q.click('#exps #exAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(200);ok(await q.isVisible('.flempty'),T+'実験ごとに独立');
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
-  // 押せる部品の大きさ：全画面・ROUTE の各表示・工程の編集で、ボタンの高さが44px以上
+  // 押せる部品の大きさ：各画面と ROUTE の3表示で、見えているボタンの高さが44px以上（小窓は開かない）
   for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:844}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`ボタン44px ${w}px：`;
     await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],memo:''}]});await q.goto(url);await q.waitForSelector('[data-screen=menu]:not([hidden])');await q.waitForTimeout(400);
     const small=()=>q.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('button,[role=button]')){const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;const a=getComputedStyle(e,'::after'),x=a.content!=='none'&&a.position==='absolute'?-2*parseFloat(a.top||0):0;if(r.height+Math.max(0,x)<43.5)out.push((e.id||e.className||e.textContent.trim()).slice(0,24)+' '+Math.round(r.height))}return[...new Set(out)]});
@@ -667,6 +667,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.evaluate(()=>{location.hash='route'});await q.waitForSelector('[data-screen=route]:not([hidden])');
     for(const v of ['Card','Vis','Txt']){await q.click('#mode'+v);await q.waitForTimeout(200);await look('ROUTE '+v)}
     for(const t of ['flow','hplc']){await q.evaluate(h=>{location.hash=h},t);await q.waitForSelector(`[data-screen=${t}]:not([hidden])`);await q.waitForTimeout(150);await look(t.toUpperCase())}
+    if(w===390&&!process.env.URL){const v=require('fs').readFileSync(require('path').join(__dirname,'..','CHANGELOG.md'),'utf8').match(/^## v([\d.]+)/m)[1];ok((await q.textContent('#ver')).endsWith(' v'+v),'版：CONFIG の表示と変更履歴の先頭が同じ '+v)}
     ok(seen===10&&!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,T+'エラーなし・はみ出しなし '+errs.join(' '));await q.close()});
   // 通信の遮断と入力欄の大きさ
   job(async()=>{const q=await b.newPage({viewport:{width:390,height:844}});let out=0;await q.route('https://example.com/**',r=>{out++;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'x'})});await q.goto(url);await q.waitForTimeout(2300);
