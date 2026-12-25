@@ -30,6 +30,8 @@ const SAMPLE=`Route A: Boc-amino alcohol
     Purification
       Flash column (hexane/EtOAc) | 45`;
 const KEY='amadeus-synthesis-v1';
+// 条件が成り立つまで待つ。waitForFunction は版によって eval を使い、ページの CSP に止められるため使わない
+const until=async(pg,f,arg,{timeout=30000}={})=>{for(const t=Date.now();;){if(await pg.evaluate(f,arg))return true;if(Date.now()-t>timeout)throw new Error('until: '+timeout+'ms 待っても成り立たない');await pg.waitForTimeout(40)}};
 // 初期データは一度ページを開いて書き込み、いったん離れてから試験を始める
 // （addInitScript で入れると、ページ生成直後の localStorage が空に見えることがあり、読み直しのたびに保存を上書きしてしまう）
 const seedPg=async(pg,st)=>{await pg.goto(url+'#seed');await pg.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,typeof st==='string'?st:JSON.stringify(st)]);await pg.goto('about:blank');
@@ -100,7 +102,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   ok((await p.inputValue('#memo'))==='Solid Washed with cold Et2O twice.','定型文：選択範囲を登録し略語で展開');
   await p.click('#phDone');
   const n=await p.$$eval('#phr button',x=>x.length);
-  await p.reload();await p.waitForTimeout(2200);await p.waitForFunction(n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
+  await p.reload();await p.waitForTimeout(2200);await until(p,n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
   {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
   await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
   ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
@@ -292,7 +294,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);
-    ok(await q.waitForFunction(()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===7},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
+    ok(await until(q,()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===7},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
     await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#steps button[data-i="2"]');
     ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');
