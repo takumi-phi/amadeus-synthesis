@@ -30,6 +30,8 @@ const SAMPLE=`Route A: Boc-amino alcohol
     Purification
       Flash column (hexane/EtOAc) | 45`;
 const KEY='amadeus-synthesis-v1';
+// 条件が成り立つまで待つ。waitForFunction は版によって eval を使い、ページの CSP に止められるため使わない
+const until=async(pg,f,arg,{timeout=30000}={})=>{for(const t=Date.now();;){if(await pg.evaluate(f,arg))return true;if(Date.now()-t>timeout)throw new Error('until: '+timeout+'ms 待っても成り立たない');await pg.waitForTimeout(40)}};
 // 初期データは一度ページを開いて書き込み、いったん離れてから試験を始める
 // （addInitScript で入れると、ページ生成直後の localStorage が空に見えることがあり、読み直しのたびに保存を上書きしてしまう）
 const seedPg=async(pg,st)=>{await pg.goto(url+'#seed');await pg.evaluate(([k,v])=>localStorage.setItem(k,v),[KEY,typeof st==='string'?st:JSON.stringify(st)]);await pg.goto('about:blank');
@@ -100,7 +102,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
   ok((await p.inputValue('#memo'))==='Solid Washed with cold Et2O twice.','定型文：選択範囲を登録し略語で展開');
   await p.click('#phDone');
   const n=await p.$$eval('#phr button',x=>x.length);
-  await p.reload();await p.waitForTimeout(2200);await p.waitForFunction(n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
+  await p.reload();await p.waitForTimeout(2200);await until(p,n=>document.querySelectorAll('#phr button').length===n,n,{timeout:3000}).catch(()=>{});
   {const m=await p.$$eval('#phr button',x=>x.length);ok(m===n&&n===7,'定型文：再読込後も残る（'+n+'→'+m+'）')}
   await p.fill('#memo','');await p.click('#phr button[data-ph="5"]');
   ok(/^\[\d\d:\d\d:\d\d\] .+: $/.test((await p.inputValue('#memo')).split('\n').pop()),'定型文：{time:s}・{step} の置換');
@@ -292,7 +294,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
   // AMS 共通の動き
   {const q=await b.newPage({viewport:{width:1100,height:900}});const errs=[];q.on('pageerror',e=>errs.push(e.message));
     await q.goto(url);
-    ok(await q.waitForFunction(()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===7},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
+    ok(await until(q,()=>{const e=document.querySelector('[data-screen=menu]');return e.classList.contains('enter')&&e.querySelectorAll('.rv').length===7},null,{timeout:5000}).then(()=>true,()=>false),'動き：起動演出のあとメニューが順にせり上がる');
     await q.goto(url+'#run');await q.waitForTimeout(2300);
     await q.click('#steps button[data-i="2"]');
     ok(await q.$eval('#dial',e=>e.classList.contains('flare')),'動き：工程が変わるとタイマーが光る');
@@ -476,7 +478,7 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.click('#done');ok((await ex()).doneIx.length===7&&(await q.textContent('#toast')).includes('ROUTE COMPLETE'),`完了 ${w}px：全部終わると ROUTE COMPLETE`);
     await set(0,[]);await q.click('#tabs [data-tab="run"]');await q.click('#steps button[data-i="4"]');await q.click('#runTo');
     {const e=await ex();ok(e.doneIx.length===5&&e.cur===5&&e.memo.split('\n').length===1&&/Dry flask \(10 min\); .*Check by TLC - done$/.test(e.memo),`完了 ${w}px：ここまで完了でまとめて完了、記録は1行 `+e.memo)}
-    ok(await q.evaluate(()=>{const r=document.getElementById('runTo').getBoundingClientRect(),z=document.getElementById('runAdd').getBoundingClientRect();return r.height<44&&r.right<=z.left})&&!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`完了 ${w}px：エラーなし・はみ出しなし `+errs.join(' '));
+    ok(await q.evaluate(()=>{const r=document.getElementById('runTo').getBoundingClientRect(),z=document.getElementById('runAdd').getBoundingClientRect();return r.height>=43.5&&r.height<=44.5&&r.right<=z.left})&&!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,`完了 ${w}px：エラーなし・はみ出しなし `+errs.join(' '));
     if(process.env.SHOT)await q.screenshot({path:process.env.SHOT+`/as-done-${w}.png`});await q.close()}});
   // 実験全体のメモ
   job(async()=>{for(const w of [1366,390]){const q=await b.newPage({viewport:{width:w,height:860}});const errs=[];q.on('pageerror',e=>errs.push(e.message));await q.goto(url+'#run');await q.waitForTimeout(2300);
@@ -658,6 +660,17 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     await q.reload();await q.waitForTimeout(2300);ok((await q.$$eval('.fn',x=>x.length))===6&&(await q.textContent('#flMsg')).startsWith('5 操作'),T+'再読込後も残る');
     await q.click('#exps #exAdd');await q.keyboard.press('Enter');await q.waitForTimeout(300);await q.click('#tabs [data-tab=flow]');await q.waitForTimeout(200);ok(await q.isVisible('.flempty'),T+'実験ごとに独立');
     ok(!errs.length,T+'エラーなし '+errs.join(' '));await q.close()});
+  // 押せる部品の大きさ：各画面と ROUTE の3表示で、見えているボタンの高さが44px以上（小窓は開かない）
+  for(const w of [1366,390])job(async()=>{const q=await rawPage({viewport:{width:w,height:844}});const errs=[];q.on('pageerror',e=>errs.push(e.message));const T=`ボタン44px ${w}px：`;
+    await seedPg(q,{v:2,active:'e1',exps:[{id:'e1',name:'Exp 1',route:SAMPLE,draft:SAMPLE,cur:0,doneIx:[],memo:''}]});await q.goto(url);await q.waitForSelector('[data-screen=menu]:not([hidden])');await q.waitForTimeout(400);
+    const small=()=>q.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('button,[role=button]')){const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;const a=getComputedStyle(e,'::after'),x=a.content!=='none'&&a.position==='absolute'?-2*parseFloat(a.top||0):0;if(r.height+Math.max(0,x)<43.5)out.push((e.id||e.className||e.textContent.trim()).slice(0,24)+' '+Math.round(r.height))}return[...new Set(out)]});
+    let seen=0;const look=async n=>{const l=await small();seen++;ok(!l.length,T+n+' '+l.join(' / '))};
+    for(const t of ['menu','board','run','memo','config']){await q.evaluate(h=>{location.hash=h},t);await q.waitForSelector(`[data-screen=${t}]:not([hidden])`);await q.waitForTimeout(150);await look(t.toUpperCase())}
+    await q.evaluate(()=>{location.hash='route'});await q.waitForSelector('[data-screen=route]:not([hidden])');
+    for(const v of ['Card','Vis','Txt']){await q.click('#mode'+v);await q.waitForTimeout(200);await look('ROUTE '+v)}
+    for(const t of ['flow','hplc']){await q.evaluate(h=>{location.hash=h},t);await q.waitForSelector(`[data-screen=${t}]:not([hidden])`);await q.waitForTimeout(150);await look(t.toUpperCase())}
+    if(w===390&&!process.env.URL){const v=require('fs').readFileSync(require('path').join(__dirname,'..','CHANGELOG.md'),'utf8').match(/^## v([\d.]+)/m)[1];ok((await q.textContent('#ver')).endsWith(' v'+v),'版：CONFIG の表示と変更履歴の先頭が同じ '+v)}
+    ok(seen===10&&!errs.length&&(await q.evaluate(()=>document.documentElement.scrollWidth))<=w,T+'エラーなし・はみ出しなし '+errs.join(' '));await q.close()});
   // 通信の遮断と入力欄の大きさ
   job(async()=>{const q=await b.newPage({viewport:{width:390,height:844}});let out=0;await q.route('https://example.com/**',r=>{out++;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'x'})});await q.goto(url);await q.waitForTimeout(2300);
     const blocked=await q.evaluate(()=>fetch('https://example.com/x').then(()=>false,()=>true));ok(blocked&&!out,'CSP：外部への通信はブラウザが止める');
