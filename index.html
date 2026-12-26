@@ -48,7 +48,7 @@ h2{font-size:13px;font-weight:600;letter-spacing:.25em;color:var(--muted);margin
 .tabs a:hover{color:var(--fg);border-color:var(--line)}
 .tabs a[aria-current=page]{color:var(--fg);border-color:var(--accent);background:var(--soft)}
 @media (max-width:520px){.tabs{gap:2px}.tabs a{padding:0 2px}}
-@media (max-width:899px){.bar{flex-wrap:wrap;row-gap:8px}.tabs{order:9;flex:1 1 100%}.tabs a{flex:1;min-height:36px;letter-spacing:.12em}}
+@media (max-width:1019px){.bar{flex-wrap:wrap;row-gap:8px}.tabs{order:9;flex:1 1 100%}.tabs a{flex:1;min-height:36px;letter-spacing:.12em}}
 .clock{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--fg);white-space:nowrap}
 .card .big{font-size:30px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:.05em;line-height:1.2}
 .gear{font-size:11px;letter-spacing:.15em;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:32px;display:inline-flex;align-items:center}
@@ -575,6 +575,13 @@ button:not(.branch):active{transform:scale(.96)}
 .tone span{margin-right:6px}
 .tone button{min-width:52px;min-height:44px;padding:4px 12px;font-size:13px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:7px;cursor:pointer}
 .tone button[aria-pressed=true]{color:var(--fg);border-color:var(--accent)}
+/* 幅に余裕があるとき：上のメニューの右端に小さく置く */
+.tone.up{flex:none;gap:0;padding:0;order:8}
+.tone.up span{display:none}
+.tone.up button{min-width:44px;padding:0 8px;font-size:12px;border-radius:0;margin-left:-1px;position:relative}
+.tone.up button:first-of-type{border-radius:6px 0 0 6px;margin-left:0}
+.tone.up button:last-of-type{border-radius:0 6px 6px 0}
+.tone.up button[aria-pressed=true]{background:var(--soft);z-index:1}
 /* ホーム画面から開くと時刻の文字は白のまま。明るい表示でも読めるよう、その帯だけ黒にする */
 :root[data-tone=light] body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:#000;z-index:60}
 @media print{.tone{display:none}}
@@ -599,7 +606,9 @@ button:not(.branch):active{transform:scale(.96)}
     box = document.createElement('div'); box.className = 'tone'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '画面の明るさ');
     const label = document.createElement('span'); label.textContent = '画面の明るさ'; box.append(label);
     for (const [v, t] of Object.entries(NAMES)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.tone = v; b.textContent = t; b.addEventListener('click', e => { e.stopPropagation(); pick(v); }); box.append(b); }
-    document.body.append(box); paint();
+    // 幅に余裕があれば上のメニューに小さく置く。狭ければ画面の一番下。上のメニューがないアプリでは画面の上端
+    const wide = matchMedia('(min-width:700px)'), place = () => { const bar = document.querySelector('.bar'); box.classList.toggle('up', wide.matches); if (!wide.matches) document.body.append(box); else if (bar) bar.append(box); else document.body.prepend(box); };
+    place(); wide.addEventListener('change', place); paint();
   });
 })();
 </script>
@@ -821,7 +830,7 @@ button:not(.branch):active{transform:scale(.96)}
   <textarea id="importText" rows="3" spellcheck="false" aria-label="バックアップを貼り付け" placeholder="バックアップを貼り付けて RESTORE" style="margin-top:8px"></textarea>
   <div class="row" style="margin-top:8px"><button id="importBtn">RESTORE</button><span class="muted small" id="importMsg"></span></div>
   <h2>ABOUT</h2>
-  <p class="muted small" id="ver">Amadeus Synthesis v0.16.1</p>
+  <p class="muted small" id="ver">Amadeus Synthesis v0.16.2</p>
  </section>
 </main>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -977,7 +986,7 @@ if(!S.exps.length)S.exps=[blankExp('Exp 1')];
 for(const x of S.exps){if(typeof x.draft!=='string')x.draft=x.route||'';x.doneIx??=[];x.memo??='';x.note??=''}
 let E=S.exps.find(x=>x.id===S.active)||S.exps[0];S.active=E.id;
 const setBarH=()=>document.documentElement.style.setProperty('--barh',document.querySelector('.bar').offsetHeight+'px');
-setBarH();addEventListener('resize',setBarH);
+setBarH();new ResizeObserver(setBarH).observe(document.querySelector('.bar')); // 幅だけでなく、中身が変わって高さが変わったときも測り直す
 new ResizeObserver(()=>document.documentElement.style.setProperty('--exh',$('exHead').offsetHeight+'px')).observe($('exHead'));
 new ResizeObserver(()=>{const h=document.querySelector('[data-screen=memo] .tools').offsetHeight;if(h)document.documentElement.style.setProperty('--toolh',h+'px')}).observe(document.querySelector('[data-screen=memo] .tools'));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
