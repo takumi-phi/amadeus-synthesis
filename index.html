@@ -815,9 +815,9 @@ body{isolation:isolate} /* 線を body の背景より前、中身より後ろ�
 })();
 </script>
 <script>
-// US配列の外付けキーボードを、JIS配列に固定された Windows で使うための置き換え。今は Synthesis だけに入れている。
+// US配列の外付けキーボードを、JIS配列に固定された Windows で使うための置き換え。Synthesis と AOLS で同じものを使う。直すときは両方を直す。
 // 押したキーの位置（code）から US の記号を決める。日本語入力中は途中で触れないので、確定した直後に、記号キーで打った分だけを直す。
-// 既定は切。Windows でだけ画面の一番下に切り替えを出し、選んだ値はこの端末に残る。
+// 既定は切。Windows でだけ画面の一番下に切り替えを出し、選んだ値は同じ配信元のアプリで共有する。
 (() => {
   const KEY = 'amadeus.keys', root = document.documentElement, win = /Win/.test(navigator.userAgentData?.platform || navigator.platform || '');
   const read = () => { try { return localStorage.getItem(KEY) === 'us'; } catch { return false; } };
