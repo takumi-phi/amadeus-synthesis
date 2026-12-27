@@ -13,3 +13,4 @@ jobs:
       - run: npm install --no-save playwright@1.49.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/smoke.js
+      - run: node tests/keys.js
