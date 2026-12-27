@@ -51,7 +51,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     const p=await b.newPage({viewport:{width,height:900}});
     const errs=[];p.on('pageerror',e=>errs.push(e.message));
     await p.goto(url+'#run');await p.waitForTimeout(2200);
-    ok(/^\d\d:\d\d:\d\d$/.test(await p.textContent('#clock')),`${width}px 現在時刻が秒まで出る`);
+    ok(/^\d{4}\.\d\d\.\d\d[日月火水木金土]\d\d:\d\d:\d\d$/.test(await p.textContent('.nixclock')),`${width}px 現在時刻が秒まで出る`);
     await p.click('#steps button[data-i="3"]');
     ok((await p.textContent('#crumb')).includes('Reaction'),`${width}px 現在地の階層表示`);
     await p.click('#go');await p.waitForTimeout(1200);
