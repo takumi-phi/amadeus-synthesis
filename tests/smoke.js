@@ -57,6 +57,11 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
     await p.click('#go');await p.waitForTimeout(1200);
     ok(/^29:5\d$/.test(await p.textContent('#time')),`${width}px カウントダウン`);
     ok((await p.textContent('#eta')).includes('終了予定'),`${width}px 終了予定時刻`);
+    await until(p,()=>/^29/.test(document.querySelector('.ex .ext').textContent)); // 札は1秒ごとの更新なので、少し遅れて変わる
+    ok(await p.evaluate(()=>/^\d\d:\d\d:\d\d$/.test(document.querySelector('#eta .tubes')?.textContent)&&/^29:5\d$/.test(document.querySelector('.ex .ext.tubes')?.textContent)),`${width}px 終了予定と実験の札もニキシー管`);
+    ok(await p.evaluate(()=>{const e=document.getElementById('eta'),g=document.createRange();g.selectNodeContents(e);const a=g.getBoundingClientRect(),c=e.closest('.card').getBoundingClientRect();return a.right<=c.right&&(innerWidth<900||a.height<26)}),`${width}px 終了予定が枠に収まる（広い画面では1行）`);
+    ok(await p.evaluate(()=>{const m=document.getElementById('miniTime');return m.classList.contains('tubes')&&(m.offsetWidth>0)===(innerWidth<=760)}),`${width}px STEPS の横の残り時間は狭い画面だけに出る`);
+    await p.evaluate(()=>{location.hash='menu'});await p.waitForTimeout(1500);ok(await p.evaluate(()=>/^29:5\d$/.test(document.querySelector('.now .t.tubes')?.textContent)&&document.documentElement.scrollWidth<=innerWidth),`${width}px MENU の残り時間もニキシー管`);await p.evaluate(()=>{location.hash='run'});await p.waitForTimeout(900);
     const next=await p.textContent('#nextName');await p.click('#done');
     ok(await p.textContent('#stepName')===next,`${width}px COMPLETEで次工程へ`);
     ok((await p.evaluate(()=>document.documentElement.scrollWidth))<=width,`${width}px 横にはみ出さない`);
@@ -125,7 +130,7 @@ const activeDraft=()=>(d=>d.exps.find(e=>e.id===d.active).draft)(JSON.parse(loca
       return{dx:Math.abs(v.left-d.left)+Math.abs(v.width-d.width)+Math.abs(v.top-d.top),tx:Math.abs(t.left+t.width/2-(d.left+d.width/2)),lx:Math.abs(l.left+l.width/2-(d.left+d.width/2)),chip:getComputedStyle(document.querySelector('#exps .ex')).display}});
     const s0=await g();await q.click('#go');await q.waitForTimeout(400);const s1=await g();
     ok(s0.dx<1&&s1.dx<1&&s1.tx<2&&s1.lx<3&&s1.chip!=='grid',`${w}x${h} 計測中も輪・数字・REMAINING が中央に揃う `+JSON.stringify(s1));
-    await q.goto(url);await q.waitForTimeout(400);ok(await q.$eval('#nows .now.run',e=>getComputedStyle(e).gridTemplateColumns.split(' ').length===3),`${w}px 計測中の実験もメニューの行が崩れない`);await q.close()}
+    await q.goto(url);await q.waitForTimeout(400);ok(await q.evaluate(()=>getComputedStyle(document.querySelector('#nows .now.run')).gridTemplateColumns.split(' ').length===3),`${w}px 計測中の実験もメニューの行が崩れない`);await q.close()}
   });
   job(async()=>{
   // (2) 見本ルートなしで始まる
@@ -203,6 +208,10 @@ ok((await q.evaluate(()=>location.hash))==='#route'&&(await q.textContent('#cv')
     const card=n=>`#board .bx:has(.bx-go:text-is("${n}"))`;
     ok((await q.textContent(card('B batch')+' .bx-step b'))==='Stir'&&(await q.textContent(card('B batch')+' .mt'))==='05:00'&&(await q.textContent(card('Empty'))).includes('ルートはまだありません'),'BOARD：各実験の工程と残り時間');
     await q.click(card('B batch')+' [data-bx="go"]');await q.clock.fastForward('01:00');await q.waitForTimeout(400);
+    // 時間はどこでもニキシー管。管の中の「：」に、状態のランプの見た目が移っていないこと
+    ok(await q.evaluate(()=>{const m=[...document.querySelectorAll('.bx .mt')].filter(e=>/\d:\d/.test(e.textContent)),x=[...document.querySelectorAll('.bx-meta')].filter(e=>e.textContent.includes('終了予定'));
+      const inside=e=>{const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return a.left>=b.left&&a.right<=b.right};
+      return m.length>0&&x.length>0&&m.every(e=>e.classList.contains('tubes')&&inside(e))&&x.every(e=>/^\d\d:\d\d$/.test(e.querySelector('.tubes')?.textContent))&&[...document.querySelectorAll('.bx .tubes .dot')].every(e=>getComputedStyle(e).borderRadius!=='50%'&&getComputedStyle(e).backgroundImage!=='none'&&getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)')}),'BOARD：残り時間と終了予定がニキシー管で出て、輪に収まる');
     {const t=[await q.textContent(card('B batch')+' .mt'),await q.textContent(card('B batch')+' .badge')];ok(/^0(4:0\d|3:59)$/.test(t[0])&&t[1]==='RUNNING','BOARD：その場で START し時間が進む '+t.join(' '))}
     ok((await q.evaluate(()=>(d=>d.active)(JSON.parse(localStorage.getItem('amadeus-synthesis-v1')))))==='e1','BOARD：操作しても表示中の実験は変わらない');
     await q.click(card('Exp 1')+' [data-bx="go"]');await q.clock.fastForward('04:30');await q.waitForTimeout(500);

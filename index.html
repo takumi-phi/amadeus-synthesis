@@ -84,12 +84,12 @@ main{max-width:960px;margin:auto;padding:24px max(16px,env(safe-area-inset-right
 .ex{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;border-radius:22px;max-width:260px}
 .ex b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ex .ext{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ex .dot{width:7px;height:7px;border-radius:50%;background:var(--edge,#3a3a44);flex:none}
-.ex.run .dot{background:var(--hi);animation:breathe 1.2s ease-in-out infinite}
+.ex .dot:not(.tubes *){width:7px;height:7px;border-radius:50%;background:var(--edge,#3a3a44);flex:none}
+.ex.run .dot:not(.tubes *){background:var(--hi);animation:breathe 1.2s ease-in-out infinite}
 .ex.run .ext{color:var(--fg)}
-.ex.up .dot{background:var(--hi);animation:none}.ex.up .ext{color:var(--hi);font-weight:700}
+.ex.up .dot:not(.tubes *){background:var(--hi);animation:none}.ex.up .ext{color:var(--hi);font-weight:700}
 .ex.up{border-color:var(--accent)}
-.ex.fin .dot{background:var(--ok)}
+.ex.fin .dot:not(.tubes *){background:var(--ok)}
 .ex[aria-pressed=true]{border-color:var(--accent);background:var(--soft);color:var(--fg)}
 .ex-more{flex:none;min-width:40px;padding:0;border-radius:22px;color:var(--muted)}
 .ex-add{flex:none;border-style:dashed;border-radius:22px;color:var(--muted);letter-spacing:.15em;font-size:13px}
@@ -108,8 +108,8 @@ body:has([data-screen=board]:not([hidden])) main,body:has([data-screen=flow]:not
 .bx.s-up{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .bx header{display:flex;align-items:center;gap:8px;min-width:0}
 .bx header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.bx .dot{width:8px;height:8px;border-radius:50%;background:var(--edge,#3a3a44);flex:none}
-.bx.s-run .dot{background:var(--hi);animation:breathe 1.2s ease-in-out infinite}.bx.s-up .dot{background:var(--hi)}.bx.s-fin .dot{background:var(--ok)}
+.bx .dot:not(.tubes *){width:8px;height:8px;border-radius:50%;background:var(--edge,#3a3a44);flex:none}
+.bx.s-run .dot:not(.tubes *){background:var(--hi);animation:breathe 1.2s ease-in-out infinite}.bx.s-up .dot:not(.tubes *){background:var(--hi)}.bx.s-fin .dot:not(.tubes *){background:var(--ok)}
 .bx .badge{font-size:10px;letter-spacing:.25em;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:2px 6px;white-space:nowrap}
 .bx.s-run .badge{color:var(--hi);border-color:var(--soft)}.bx.s-up .badge{color:#fff;background:var(--accent);border-color:var(--accent)}.bx.s-fin .badge{color:var(--ok)}
 .bx-main{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
@@ -635,6 +635,17 @@ body{isolation:isolate} /* 線を body の背景より前、中身より後ろ�
 .tex-own{display:flex;align-items:center;gap:8px;min-height:46px;margin:0;font-size:14px;font-weight:400}.tex-own input{flex:none;width:20px;height:20px;min-height:0;margin:0}
 .tex-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tex-act button{min-height:46px;padding:0 16px}.tex-act [data-a=ok]{background:var(--accent);border-color:var(--accent);color:#fff}.tex-act [data-a=ok]:disabled{opacity:.4}.tex-act [data-a=del]{margin-left:auto}
 @media print{.tex-bar,.tex-view{display:none}}
+/* ニキシー管の置き場所ごとの大きさ（Synthesis 固有） */
+.mini{width:112px}.bx-main{grid-template-columns:112px minmax(0,1fr)}
+.mini .mt.tubes{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;font-size:19px;font-weight:300;letter-spacing:0}
+.mini .mt.tubes[data-n="6"]{font-size:17px}.mini .mt.tubes[data-n="7"]{font-size:15px}.mini .mt.tubes[data-n="8"],.mini .mt.tubes[data-n="9"]{font-size:13px}
+.ex .ext.tubes{font-size:13px;font-weight:300}
+.now .t.tubes{font-size:22px;letter-spacing:0;justify-self:start}
+.mini-t.tubes{display:none}
+@media(max-width:520px){.now{grid-template-columns:1fr auto}.now>span:nth-child(2){grid-column:1/-1;grid-row:2}} /* 時間と状態を上の段、工程名を下の段に */
+.bx-meta .tubes{font-size:13px;font-weight:300;vertical-align:middle;margin-left:2px}
+#eta{font-size:12px}@media(min-width:900px){#eta{white-space:nowrap}}#eta .tubes{font-size:12px;font-weight:300;vertical-align:middle;margin:-2px 0 -2px 2px} /* 広い画面では1行に収め、下の部品を動かさない */
+@media(max-width:760px){.mini-t.tubes{display:inline-flex;font-size:15px;font-weight:300;letter-spacing:0}}
 </style>
 <script>
 // 画面の明るさ（自動・明・暗）。Amadeus の全アプリで同じファイルを使う。直すときは全部を直す。
@@ -1121,7 +1132,7 @@ SOFTWARE.
   <textarea id="importText" rows="3" spellcheck="false" aria-label="バックアップを貼り付け" placeholder="バックアップを貼り付けて RESTORE" style="margin-top:8px"></textarea>
   <div class="row" style="margin-top:8px"><button id="importBtn">RESTORE</button><span class="muted small" id="importMsg"></span></div>
   <h2>ABOUT</h2>
-  <p class="muted small" id="ver">Amadeus Synthesis v0.19.0</p>
+  <p class="muted small" id="ver">Amadeus Synthesis v0.20.0</p>
  </section>
 </main>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -1314,6 +1325,11 @@ let R=parse(E.route);if(E.cur>=R.steps.length)E.cur=0;
 const fmt=sec=>{sec=Math.max(0,Math.round(Math.abs(sec)));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60,p=n=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`};
 const fmtD=sec=>!sec?'manual':sec%3600===0?sec/3600+' h':sec>=3600?`${Math.floor(sec/3600)} h ${Math.round(sec%3600/60)} min`:sec%60?`${Math.round(sec)} s`:sec/60+' min';
 const short=t=>t.replace(/^(Route|Stage|Step)\s+([\w.-]+):.*$/i,'$1 $2');
+/* 時刻と残り時間はニキシー管で出す。TIME UP・DONE・4/16 など、時間でないものは普通の文字 */
+function tb(el,t){if(/^\+?[\d-]+(:[\d-]{2})+$/.test(t)){el.dataset.n=t.length;Nixie.fill(el,t)}else{el.classList.remove('tubes');if(el.textContent!==t||el.children.length)el.textContent=t}return el}
+const tbAll=(box,q)=>box.querySelectorAll(q).forEach(x=>tb(x,x.textContent));
+/* 文のうしろに時刻を付ける（「終了予定 20:50」） */
+function tbTail(el,text,t){const k=text+'|'+t;if(el.dataset.v===k&&el.textContent===text+t)return;el.dataset.v=k;el.textContent=text;if(t)el.append(Nixie.tubes(t))}
 const p2=n=>String(n).padStart(2,'0'),hms=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 
@@ -1327,14 +1343,14 @@ function expState(e){const p=P(e),st=p.steps[e.cur];if(!p.steps.length)return{st
   return{st,cls:'',txt:`${e.cur+1}/${p.steps.length}`}}
 function renderExps(){const bar=$('exps');
   bar.innerHTML='<a class="ex-board" href="#board" aria-label="実験を並べて一覧（BOARD）" title="BOARD">▦</a>'+S.exps.map(e=>{const x=expState(e),on=e===E;return`<button class="ex ${x.cls}" data-ex="${e.id}" aria-pressed="${on}" title="${esc(x.st?x.st.title:'')}"><i class="dot"></i><b>${esc(e.name||'Untitled')}</b><span class="ext">${esc(x.txt)}</span></button>${on?`<button class="ex-more" data-exm="${e.id}" aria-label="${esc(e.name)} の名前・複製・削除">⋯</button>`:''}`}).join('')+`<button class="ex-add" id="exAdd">+ NEW</button>`;
-  bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+  tbAll(bar,'.ext');bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
 function updExpTimes(){for(const b of $('exps').querySelectorAll('.ex')){const e=S.exps.find(x=>x.id===b.dataset.ex);if(!e)continue;const x=expState(e);
-  b.querySelector('.ext').textContent=x.txt;b.classList.toggle('run',x.cls==='run');b.classList.toggle('up',x.cls==='up');b.classList.toggle('fin',x.cls==='fin')}}
+  tb(b.querySelector('.ext'),x.txt);b.classList.toggle('run',x.cls==='run');b.classList.toggle('up',x.cls==='up');b.classList.toggle('fin',x.cls==='fin')}}
 function renderNow(){const box=$('nows');if(!box)return;
   box.innerHTML=S.exps.map(e=>{const x=expState(e),st=x.st;return`<a class="now${x.cls==='run'||x.cls==='up'?' run':''}" href="#run" data-ex="${e.id}">
    <span class="t">${st&&(st.sec||e.endAt)?esc(x.cls==='up'?'TIME UP':fmt(x.r??expRemain(e))):'--:--'}</span>
    <span><span class="s">${esc(e.name)} · ${st?esc(st.title):'ROUTE を組んでください'}</span><br><span class="p">${st?esc(st.path.map(short).join(' → ')):''}</span></span>
-   <span class="go">${x.cls==='run'?'RUNNING':x.cls==='up'?'TIME UP':x.cls==='fin'?'DONE':'OPEN'}</span></a>`}).join('')+`<button class="add" id="nowAdd">+ NEW EXPERIMENT</button>`}
+   <span class="go">${x.cls==='run'?'RUNNING':x.cls==='up'?'TIME UP':x.cls==='fin'?'DONE':'OPEN'}</span></a>`}).join('')+`<button class="add" id="nowAdd">+ NEW EXPERIMENT</button>`;tbAll(box,'.t')}
 /* 次の工程：今より後ろの未完了、なければ前に残った未完了 */
 function nextIx(e,p){const u=i=>i!==e.cur&&!e.doneIx.includes(i),k=p.steps.map((_,i)=>i).filter(u);return k.find(i=>i>e.cur)??k[0]??-1}
 const nextOf=(e,p)=>p.steps[nextIx(e,p)];
@@ -1367,9 +1383,9 @@ function bxData(e){const p=P(e),x=expState(e),st=x.st,n=p.steps.length,r=st?expR
   const badge=!n?'NO ROUTE':x.cls==='fin'?'DONE':x.cls==='up'?'TIME UP':x.cls==='run'?'RUNNING':st&&!tot?'MANUAL':'PAUSED';
   const time=!st?'--:--':x.cls==='fin'?'DONE':x.cls==='up'?'+'+fmt(r):(tot||e.endAt)?fmt(r):'--:--';
   const off=x.cls==='fin'?0:tot?Math.round(1000*(1-Math.max(0,r)/tot)):1000;
-  const eta=left>0&&x.cls!=='fin'?(e.endAt?'終了予定 '+hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
-  const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · '+eta:''):'ROUTE で工程を組むと進捗が出ます';
-  return{p,x,st,n,badge,time,off,meta}}
+  const eta=left>0&&x.cls!=='fin'?(e.endAt?hms(new Date(Date.now()+left*1000)).slice(0,5):'START から約 '+fmtD(Math.round(left/60)*60)):'';
+  const meta=n?`完了 ${e.doneIx.length} / ${n}`+(x.cls!=='fin'&&left>0?` · 残り目安 ${fmtD(Math.round(left/60)*60)}`:'')+(eta&&e.endAt?' · 終了予定 ':''):'ROUTE で工程を組むと進捗が出ます';
+  return{p,x,st,n,badge,time,off,meta,end:eta&&e.endAt?eta:''}}
 const bxKey=(e,d)=>[d.x.cls,e.cur,e.doneIx.length,!!e.endAt,d.n,e.name,e.note,e===E,hpLatest(e),JSON.stringify(e.dat)].join('|');
 function renderBoard(){const box=$('board');if(!box)return;
   const all=S.exps.map(bxData),cnt=k=>all.filter(d=>d.x.cls===k).length;
@@ -1382,13 +1398,14 @@ function renderBoard(){const box=$('board');if(!box)return;
      <div class="bx-step"><span class="k">NOW · STEP ${e.cur+1} / ${d.n}</span><b>${esc(d.st.title)}</b><span class="pth">${esc(d.st.path.map(short).join(' → '))}</span>${d.st.note?`<span class="bnote" title="${esc(d.st.note)}">⚠ ${esc(first(d.st.note))}</span>`:''}
      <span class="k nx">NEXT</span><span class="nxt">${nx?esc(nx.title)+` <span class="pth">${fmtD(nx.sec)}</span>`:'— end of route —'}</span></div></div>
     <div class="segs" aria-hidden="true">${d.p.steps.map((_,j)=>`<i class="${j===e.cur&&d.x.cls!=='fin'?'c':e.doneIx.includes(j)?'d':''}"></i>`).join('')}</div>
-    <div class="bx-meta">${d.meta}</div>${hpLatest(e)}<div class="dq" role="group" aria-label="取得済みのデータ">${dqHtml(e)}</div>
+    <div class="bx-meta"></div>${hpLatest(e)}<div class="dq" role="group" aria-label="取得済みのデータ">${dqHtml(e)}</div>
     <div class="bx-ctl"><button data-bx="go" ${d.x.cls==='fin'||!(d.st.sec||e.endAt)?'disabled':''}>${e.endAt?'PAUSE':'START'}</button><button data-bx="done" class="${d.x.cls==='up'?'primary':''}" ${d.x.cls==='fin'?'disabled':''}>COMPLETE →</button></div>`
     :`<p class="bx-empty">ルートはまだありません。<b>ROUTE を組む →</b></p>`}
-    </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`}
+    </article>`}).join('')+`<button class="bx-add" id="bdAdd">+ NEW EXPERIMENT</button>`;
+  tbAll(box,'.mt');box.querySelectorAll('.bx').forEach((c,i)=>{const m=c.querySelector('.bx-meta');if(m)tbTail(m,all[i].meta,all[i].end)})}
 function updBoard(){if(bd.id&&bd.moved)return;for(const c of $('board').querySelectorAll('.bx')){const e=S.exps.find(x=>x.id===c.dataset.ex);if(!e)continue;const d=bxData(e);
   if(c.dataset.k!==bxKey(e,d)){renderBoard();return}
-  const mt=c.querySelector('.mt');if(mt){mt.textContent=d.time;c.querySelector('.prog').style.strokeDashoffset=d.off;c.querySelector('.bx-meta').textContent=d.meta}}}
+  const mt=c.querySelector('.mt');if(mt){tb(mt,d.time);c.querySelector('.prog').style.strokeDashoffset=d.off;tbTail(c.querySelector('.bx-meta'),d.meta,d.end)}}}
 $('board').addEventListener('click',e=>{if(e.target.closest('#bdAdd')){addExp();return}
   const b=e.target.closest('[data-bx]');if(!b)return;const c=b.closest('.bx'),ex=S.exps.find(x=>x.id===c.dataset.ex);if(!ex)return;
   if(b.dataset.bx==='open'){switchExp(ex.id,true);return}
@@ -1790,7 +1807,7 @@ const dialRO=new ResizeObserver(()=>fitTime(true));dialRO.observe($('dial'));
 document.fonts?.ready?.then(()=>fitTime(true));
 function tick(){
   const st=step(),r=remain(),tot=st?.sec||0;
-  const t=fmt(r);Nixie.fill($('time'),st&&(tot||E.endAt)?t:'--:--');$('miniTime').textContent=st&&(tot||E.endAt)?(r<0?'+':'')+t:'';$('miniTime').classList.toggle('up',!!st&&tot>0&&r<=0);fitTime();
+  const t=fmt(r);Nixie.fill($('time'),st&&(tot||E.endAt)?t:'--:--');tb($('miniTime'),st&&(tot||E.endAt)?(r<0?'+':'')+t:'');$('miniTime').classList.toggle('up',!!st&&tot>0&&r<=0);fitTime();
   $('dial').classList.toggle('run',!!E.endAt&&r>0);
   $('dialLbl').textContent=!st?'':!tot?'MANUAL STEP':r<0?'OVERTIME':E.endAt?'REMAINING':'PAUSED';
   $('ring').style.strokeDashoffset=tot?Math.round(1000*(1-Math.max(0,r)/tot)):0;
@@ -1801,7 +1818,7 @@ function tick(){
   document.title=st&&E.endAt?(r<=0?'⏰ TIME UP':t)+' · Amadeus Synthesis':'Amadeus Synthesis';
 }
 function clock(){const now=new Date(),t=hms(now);Nixie.fill($('clockBig'),t);
-  const r=remain(),st=step();$('eta').textContent=st&&st.sec?(E.endAt?(r>0?'この工程の終了予定 '+hms(new Date(Date.now()+r*1000)):'終了時刻を過ぎています'):'START すると終了予定を表示'):''}
+  const r=remain(),st=step(),on=st&&st.sec&&E.endAt&&r>0;tbTail($('eta'),!st||!st.sec?'':on?'工程の終了予定 ':E.endAt?'終了時刻を過ぎています':'START すると終了予定を表示',on?hms(new Date(Date.now()+r*1000)):'')}
 let lastSec=-1;setInterval(()=>{if(E.endAt)tick();watchAll();const s=Math.floor(Date.now()/1000);if(s!==lastSec){lastSec=s;clock();if(!$('exps').hidden)updExpTimes();if(!document.querySelector('[data-screen=menu]').hidden)renderNow();if(!document.querySelector('[data-screen=board]').hidden)updBoard()}},250);clock();
 
 /* ---------- ROUTE：VISUAL editor ---------- */
